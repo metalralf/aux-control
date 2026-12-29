@@ -18,6 +18,7 @@ import { connect, discover, type Found, pair, waitFor } from "../lib/ac";
 import { lan } from "../lib/lan";
 import { log } from "../lib/log";
 import { allUnits, findUnit, freeName, keepUnit } from "../store";
+import { ShareView } from "./ShareView";
 import { UnitList } from "./UnitList";
 
 const text = (e: unknown) => (e as { target: { value: string } }).target.value;
@@ -205,6 +206,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
           )}
         </CardContent>
       </Card>
+      <ShareView />
     </Box>
   );
 }
