@@ -32,6 +32,8 @@ jobs:
       - run: bun run lint
       - run: bun test
       - run: bun run build
+      - run: python3 iphone/test_klima.py
+      - run: python3 iphone/build.py
       - run: node_modules/.bin/cap sync android
       - run: sh ./gradlew assembleDebug --no-daemon
         working-directory: android
@@ -39,6 +41,6 @@ jobs:
       - name: Publish the APK
         run: >
           gh release create "v0.1.$GITHUB_RUN_NUMBER" "aux-control-0.1.$GITHUB_RUN_NUMBER.apk"
-          --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android tesztverzió"
+          build/klima.py --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android tesztverzió"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -7,8 +7,22 @@ Mobil app AUX klímához, felhő, szerver és gyári app nélkül. A telefon kö
 ## Telepítés
 
 - **Android:** minden `main` push után új APK készül a Releases oldalra.
-- **iPhone, egyszerűen:** a webes változat a saját szerverről, lásd lent.
+- **iPhone, szerver nélkül:** a `klima.py` az a-Shell mini appban, lásd lent.
+- **iPhone, szerverrel:** a webes változat, lásd lent.
 - **iPhone, natívan:** Actions → iOS → Run workflow. Az elkészült, aláíratlan IPA Sideloadlyval vagy AltStore-ral telepíthető.
+
+## iPhone szerver nélkül (a-Shell mini)
+
+Egyetlen Python-fájl, amely a telefonon futtatja a felületet is, és közvetlenül beszél a klímával. Nem jár le, nem kell hozzá fejlesztői fiók.
+
+1. Telepítsd az App Store-ból az ingyenes **a-Shell mini** appot, és indítsd el egyszer.
+2. A Releases oldalról töltsd le a `klima.py` fájlt, és a Fájlok appban tedd az a-Shell mini mappájába.
+3. Az a-Shellben: `python klima.py`. Később elég: `klima`.
+4. Eszközök → illeszd be az Android appból másolt kódot. Engedd a helyi hálózatot.
+
+Parancsok a Parancsok (Shortcuts) apphoz: `klima be`, `klima ki`, `klima valt`, `klima hutes 23`, `klima futes 22 Nappali`, `klima allapot`.
+
+A fájl a `bun run build && python3 iphone/build.py` után a `build/` mappába kerül.
 
 ## Webes változat (iPhone, laptop)
 
