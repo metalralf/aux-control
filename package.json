@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p server && vite build",
     "test": "bun test",
-    "lint": "biome check src/",
-    "lint:fix": "biome check --write src/",
-    "sync": "cap sync"
+    "lint": "biome check src/ server/",
+    "lint:fix": "biome check --write src/ server/",
+    "sync": "cap sync",
+    "server": "bun server/index.ts",
+    "server:build": "bun build server/index.ts --target=bun --outfile=build/server.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

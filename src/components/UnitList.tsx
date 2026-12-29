@@ -3,7 +3,7 @@ import { Box, Button, Card, CardContent, IconButton, TextField, Typography } fro
 import { useState } from "preact/hooks";
 import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
-import { findUnit, keepUnit, removeUnit, useUnits } from "../store";
+import { keepUnit, removeUnit, renameUnit, useUnits } from "../store";
 
 const where = (u: Unit) =>
   u.kind === "demo" ? "Csak bemutató, nem valódi" : (u.host ?? "Még nem látszik a hálózaton");
@@ -12,15 +12,14 @@ function remove(u: Unit) {
   const real =
     `Törlöd az appból: ${u.name}?\n\nA mentett kódja is elveszik, ezért az újbóli hozzáadáshoz ` +
     "resetelni és párosítani kellhet. A klíma a wifin marad.";
-  if (u.kind === "demo" || confirm(real)) removeUnit(u.mac);
+  if (u.kind === "demo" || confirm(real)) removeUnit(u.mac).catch((err: Error) => alert(err.message));
 }
 
 function Row({ unit }: { unit: Unit }) {
   const [draft, setDraft] = useState<string | null>(null);
 
   function save() {
-    const current = findUnit(unit.mac);
-    if (draft?.trim() && current) keepUnit({ ...current, name: draft.trim() });
+    if (draft?.trim()) renameUnit(unit.mac, draft.trim()).catch((err: Error) => alert(err.message));
     setDraft(null);
   }
 

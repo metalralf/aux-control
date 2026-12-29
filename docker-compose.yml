@@ -1,0 +1,16 @@
+services:
+  aux-control:
+    build: .
+    container_name: aux-control
+    restart: unless-stopped
+    # The units are found by UDP broadcast, which does not leave a bridged network.
+    network_mode: host
+    environment:
+      PORT: ${PORT:-3100}
+      AUX_PASSWORD: ${AUX_PASSWORD:?Adj meg egy jelszót a .env fájlban}
+      LAN_IP: ${LAN_IP:-}
+    volumes:
+      - aux-control-data:/data
+
+volumes:
+  aux-control-data:

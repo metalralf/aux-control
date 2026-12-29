@@ -1,36 +1,64 @@
 import { Preferences } from "@capacitor/preferences";
 import { useEffect, useState } from "preact/hooks";
+import { api, isWeb } from "./backend";
 import type { Unit } from "./lib/ac";
+import { DEMO } from "./lib/demo";
+import { firstFreeName } from "./lib/names";
+import { fromShareCode } from "./lib/share";
 
 const KEY = "units";
 let units: Unit[] = [];
 const listeners = new Set<() => void>();
 
-export async function loadUnits() {
-  const { value } = await Preferences.get({ key: KEY });
-  units = value ? JSON.parse(value) : [];
+function show(next: Unit[]) {
+  units = next;
   for (const l of listeners) l();
 }
 
+/** In a browser only the demo is kept here: the units and their passcodes stay on the server. */
 async function save(next: Unit[]) {
-  units = next;
-  for (const l of listeners) l();
-  await Preferences.set({ key: KEY, value: JSON.stringify(units) });
+  show(next);
+  const own = isWeb ? next.filter((u) => u.kind === "demo") : next;
+  await Preferences.set({ key: KEY, value: JSON.stringify(own) });
+}
+
+export async function loadUnits() {
+  const { value } = await Preferences.get({ key: KEY });
+  const own: Unit[] = value ? JSON.parse(value) : [];
+  show(isWeb ? [...(await api<Unit[]>("units")), ...own.filter((u) => u.kind === "demo")] : own);
 }
 
 export const allUnits = () => units;
 export const findUnit = (mac: string) => units.find((u) => u.mac === mac);
+
 /** A name no other unit has: Klíma, Klíma 2 and so on. */
-export function freeName(): string {
-  const taken = new Set(units.map((u) => u.name));
-  let name = "Klíma";
-  for (let n = 2; taken.has(name); n++) name = `Klíma ${n}`;
-  return name;
-}
+export const freeName = () => firstFreeName(units.map((u) => u.name));
 
 export const keepUnit = (unit: Unit) =>
   save(findUnit(unit.mac) ? units.map((u) => (u.mac === unit.mac ? unit : u)) : [...units, unit]);
-export const removeUnit = (mac: string) => save(units.filter((u) => u.mac !== mac));
+
+export async function renameUnit(mac: string, name: string) {
+  if (isWeb && mac !== DEMO.mac) await api("rename", { mac, name });
+  const current = findUnit(mac);
+  if (current) await keepUnit({ ...current, name });
+}
+
+export async function removeUnit(mac: string) {
+  if (isWeb && mac !== DEMO.mac) await api("remove", { mac });
+  await save(units.filter((u) => u.mac !== mac));
+}
+
+/** Takes over the units of a shared code; a name given here stays. Returns the names. */
+export async function takeUnits(code: string): Promise<string[]> {
+  const got = fromShareCode(code);
+  if (isWeb) {
+    await api("import", { code });
+    await loadUnits();
+  } else {
+    for (const u of got) await keepUnit({ ...u, name: findUnit(u.mac)?.name ?? u.name });
+  }
+  return got.map((u) => findUnit(u.mac)?.name ?? u.name);
+}
 
 export function useUnits(): Unit[] {
   const [, bump] = useState(0);

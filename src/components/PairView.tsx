@@ -14,10 +14,12 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
-import { connect, discover, type Found, pair, waitFor } from "../lib/ac";
+import { api, isWeb } from "../backend";
+import { discover, type Found, pair, waitFor } from "../lib/ac";
+import { addFound } from "../lib/control";
 import { lan } from "../lib/lan";
 import { log } from "../lib/log";
-import { allUnits, findUnit, freeName, keepUnit } from "../store";
+import { allUnits, findUnit, freeName, keepUnit, loadUnits } from "../store";
 import { ShareView } from "./ShareView";
 import { UnitList } from "./UnitList";
 
@@ -34,6 +36,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
   const busy = !!step;
 
   useEffect(() => {
+    if (isWeb) return;
     lan.info().then(
       (i) => setCanJoin(i.canJoin),
       () => {},
@@ -67,14 +70,14 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
   }
 
   async function add(f: Found, passcode?: string) {
-    if (f.locked) throw new Error("A klímát egy gyári app zárolta. Töröld onnan, és párosítsd itt.");
     setStep("Összekapcsolódom a klímával, ez egy percig is eltarthat…");
-    const old = findUnit(f.mac);
-    const { locked: _, ...rest } = f;
-    const unit = { name: freeName(), ...old, ...rest, ...(passcode ? { passcode } : {}) };
-    await connect(lan, unit, keepUnit);
-    if (unit.kind === "legacy") await keepUnit(unit);
-    onDone(unit.mac);
+    if (isWeb) {
+      await api("add", { mac: f.mac });
+      await loadUnits();
+    } else {
+      await addFound(lan, { find: findUnit, keep: keepUnit, freeName }, f, passcode);
+    }
+    onDone(f.mac);
   }
 
   const known = (f: Found) => findUnit(f.mac);
@@ -108,7 +111,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
   const search = () =>
     run(async () => {
       setStep("Keresem a klímát a hálózaton…");
-      setFound(await discover(lan));
+      setFound(await (isWeb ? api<Found[]>("discover") : discover(lan)));
     });
 
   return (
@@ -128,61 +131,68 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
           <LinearProgress sx={{ mt: 1 }} />
         </Alert>
       )}
-      <Card sx={{ mb: 2 }}>
-        <CardContent
-          component="form"
-          onSubmit={(e: Event) => {
-            e.preventDefault();
-            startPair();
-          }}
-          sx={{ display: "grid", gap: 1.5 }}
-        >
-          <Typography variant="h6">Új párosítás</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {canJoin
-              ? "Reseteld a klíma wifijét a távirányítón, és maradj a közelében."
-              : "Reseteld a klíma wifijét, majd a telefon beállításaiban csatlakozz az AC-XXXX hálózatra."}
-          </Typography>
-          <TextField
-            label="Otthoni wifi neve"
-            value={ssid}
-            onChange={(e: unknown) => setSsid(text(e))}
-            slotProps={{
-              htmlInput: { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off" },
-              input: canJoin
-                ? {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton aria-label="A jelenlegi wifi neve" edge="end" onClick={() => fillSsid(true)}>
-                          <Wifi />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }
-                : undefined,
+      {!isWeb && (
+        <Card sx={{ mb: 2 }}>
+          <CardContent
+            component="form"
+            onSubmit={(e: Event) => {
+              e.preventDefault();
+              startPair();
             }}
-          />
-          <TextField
-            label="Wifi jelszó"
-            type="password"
-            value={password}
-            onChange={(e: unknown) => setPassword(text(e))}
-            slotProps={{ htmlInput: { autoComplete: "off" } }}
-          />
-          <FormControlLabel
-            control={<Checkbox checked={agreed} onChange={() => setAgreed(!agreed)} />}
-            label={
-              <Typography variant="body2">
-                Tudom, hogy ez tartósan átírja a klímában a felhő címét, és az AC Freedom később nem biztos, hogy
-                működik vele.
-              </Typography>
-            }
-          />
-          <Button type="submit" variant="contained" size="large" disabled={busy || !ssid || !agreed}>
-            Párosítás
-          </Button>
-        </CardContent>
-      </Card>
+            sx={{ display: "grid", gap: 1.5 }}
+          >
+            <Typography variant="h6">Új párosítás</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {canJoin
+                ? "Reseteld a klíma wifijét a távirányítón, és maradj a közelében."
+                : "Reseteld a klíma wifijét, majd a telefon beállításaiban csatlakozz az AC-XXXX hálózatra."}
+            </Typography>
+            <TextField
+              label="Otthoni wifi neve"
+              value={ssid}
+              onChange={(e: unknown) => setSsid(text(e))}
+              slotProps={{
+                htmlInput: { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off" },
+                input: canJoin
+                  ? {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton aria-label="A jelenlegi wifi neve" edge="end" onClick={() => fillSsid(true)}>
+                            <Wifi />
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }
+                  : undefined,
+              }}
+            />
+            <TextField
+              label="Wifi jelszó"
+              type="password"
+              value={password}
+              onChange={(e: unknown) => setPassword(text(e))}
+              slotProps={{ htmlInput: { autoComplete: "off" } }}
+            />
+            <FormControlLabel
+              control={<Checkbox checked={agreed} onChange={() => setAgreed(!agreed)} />}
+              label={
+                <Typography variant="body2">
+                  Tudom, hogy ez tartósan átírja a klímában a felhő címét, és az AC Freedom később nem biztos, hogy
+                  működik vele.
+                </Typography>
+              }
+            />
+            <Button type="submit" variant="contained" size="large" disabled={busy || !ssid || !agreed}>
+              Párosítás
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {isWeb && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Új klímát az Android appban párosíts, utána kóddal add át ide.
+        </Typography>
+      )}
       <Card>
         <CardContent sx={{ display: "grid", gap: 1.5 }}>
           <Typography variant="h6">Már a wifin van</Typography>

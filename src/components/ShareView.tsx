@@ -1,7 +1,8 @@
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from "@mui/material";
 import { useState } from "preact/hooks";
-import { fromShareCode, toShareCode } from "../lib/share";
-import { findUnit, keepUnit, useUnits } from "../store";
+import { isWeb } from "../backend";
+import { toShareCode } from "../lib/share";
+import { takeUnits, useUnits } from "../store";
 
 export function ShareView() {
   const units = useUnits().filter((u) => u.kind !== "demo");
@@ -19,11 +20,9 @@ export function ShareView() {
 
   async function take() {
     try {
-      const got = fromShareCode(code);
-      // The name given on this phone stays.
-      for (const u of got) await keepUnit({ ...u, name: findUnit(u.mac)?.name ?? u.name });
+      const names = await takeUnits(code);
       setCode("");
-      setNote({ ok: true, text: `Átvéve: ${got.map((u) => u.name).join(", ")}` });
+      setNote({ ok: true, text: `Átvéve: ${names.join(", ")}` });
     } catch (err) {
       setNote({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
@@ -32,14 +31,18 @@ export function ShareView() {
   return (
     <Card sx={{ mt: 2 }}>
       <CardContent sx={{ display: "grid", gap: 1.5 }}>
-        <Typography variant="h6">Megosztás másik telefonnal</Typography>
+        <Typography variant="h6">{isWeb ? "Átvétel az Android appból" : "Megosztás másik telefonnal"}</Typography>
         <Typography variant="body2" color="text.secondary">
-          Aki megkapja a kódot, és ezen a wifin van, vezérelheti a klímákat. Csak olyannak küldd, akiben megbízol.
+          {isWeb
+            ? "Az Android appban: Eszközök, Kód másolása. A kapott kódot itt illeszd be."
+            : "Aki megkapja a kódot, és ezen a wifin van, vezérelheti a klímákat. Csak olyannak küldd, akiben megbízol."}
         </Typography>
         {note && <Alert severity={note.ok ? "success" : "error"}>{note.text}</Alert>}
-        <Button variant="outlined" size="large" disabled={!units.length} onClick={copy}>
-          Kód másolása
-        </Button>
+        {!isWeb && (
+          <Button variant="outlined" size="large" disabled={!units.length} onClick={copy}>
+            Kód másolása
+          </Button>
+        )}
         <Box
           component="form"
           sx={{ display: "flex", gap: 1 }}

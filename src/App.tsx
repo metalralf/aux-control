@@ -1,6 +1,7 @@
 import { SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { AcUnit, Terminal, WifiFind } from "@mui/icons-material";
 import {
+  Alert,
   alpha,
   BottomNavigation,
   BottomNavigationAction,
@@ -12,7 +13,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
+import { isWeb, LoggedOut, onLoggedOut } from "./backend";
 import { DeviceCard } from "./components/DeviceCard";
+import { LoginView } from "./components/LoginView";
 import { LogView } from "./components/LogView";
 import { PairView } from "./components/PairView";
 import { Tour } from "./components/Tour";
@@ -28,6 +31,8 @@ export function App() {
   const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
+  const [login, setLogin] = useState(false);
+  const [error, setError] = useState("");
   const several = units.length > 1;
 
   function show(mac: string) {
@@ -37,8 +42,35 @@ export function App() {
 
   useEffect(() => {
     SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
-    loadUnits().finally(() => setReady(true));
+    load();
+    return onLoggedOut(() => setLogin(true));
   }, []);
+
+  async function load() {
+    setError("");
+    try {
+      await loadUnits();
+      setReady(true);
+    } catch (err) {
+      if (!(err instanceof LoggedOut)) setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  if (login) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Box component="main" sx={{ px: 2 }}>
+          <LoginView
+            onDone={() => {
+              setLogin(false);
+              load();
+            }}
+          />
+        </Box>
+      </ThemeProvider>
+    );
+  }
 
   return (
     <ThemeProvider theme={theme}>
@@ -53,6 +85,11 @@ export function App() {
           pb: `calc(84px + ${inset("bottom")})`,
         }}
       >
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={load}>Újra</Button>}>
+            {error}
+          </Alert>
+        )}
         {tab === 0 &&
           units.map((u) => (
             <DeviceCard
@@ -105,7 +142,7 @@ export function App() {
         >
           <BottomNavigationAction label="Klímák" icon={<AcUnit />} />
           <BottomNavigationAction label="Eszközök" icon={<WifiFind />} />
-          <BottomNavigationAction label="Napló" icon={<Terminal />} />
+          {!isWeb && <BottomNavigationAction label="Napló" icon={<Terminal />} />}
         </BottomNavigation>
       </Paper>
       {tour && tab === 0 && <Tour onEnd={() => setTour(false)} />}

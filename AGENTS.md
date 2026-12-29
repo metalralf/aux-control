@@ -4,6 +4,7 @@ Capacitor app (Preact, Vite, MUI, TypeScript, Bun, Biome) that controls AUX air 
 
 - `src/lib/` protocol, no UI: `frames` (message format), `state` (unit settings), `aplus` (newer module, TCP 12416), `legacy` (older module, UDP 80), `ac` (discovery, pairing, control), `lan` (interface of the native plugin).
 - `plugins/lan/` native sockets in Java and Swift. All protocol logic stays in TypeScript.
+- `server/` the web version (Bun): `lan` gives the plugin's sockets on the server, `app` the password-protected API. `src/backend.ts` decides: in a browser the server controls the units, in the app the phone does. Passcodes never leave the server.
 - `src/components/`, `src/theme.ts` UI in Hungarian, same design system as gree-control. No hex colors in components.
 - Never log a Wi-Fi password or a passcode. A passcode may be handed out only once: store it before using it.
 - Checks: `bun run lint && bun test && bun run build`. After changing `plugins/lan` run `bun install` and `bun run sync` (Node 24).

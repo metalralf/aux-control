@@ -1,0 +1,27 @@
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "android/**", "ios/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AUX_PASSWORD: only-for-this-check
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build
+      - name: The app answers and asks for the password
+        run: |
+          for i in $(seq 1 20); do curl -fs localhost:3100/health && break; sleep 1; done
+          curl -fs localhost:3100/ | grep -q "AUX Control"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' localhost:3100/api/units)" = 401
+      - if: failure()
+        run: docker compose logs

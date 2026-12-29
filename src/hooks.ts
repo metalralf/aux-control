@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { connect, discover, exchange, type Unit } from "./lib/ac";
-import { demoExchange } from "./lib/demo";
+import { api, isWeb } from "./backend";
+import { control } from "./lib/control";
+import { DEMO, demoExchange } from "./lib/demo";
 import { lan } from "./lib/lan";
 import { log } from "./lib/log";
 import type { AcState } from "./lib/state";
-import { findUnit, keepUnit } from "./store";
+import { findUnit, freeName, keepUnit } from "./store";
 
 const POLL = 15000;
 
@@ -62,19 +63,7 @@ export function useUnit(mac: string) {
 }
 
 async function attempt(mac: string, change?: Partial<AcState>): Promise<AcState> {
-  const unit = findUnit(mac);
-  if (!unit) throw new Error("Ez a klíma már nincs a listában.");
-  if (unit.kind === "demo") return demoExchange(change);
-  try {
-    return await exchange(lan, unit, change);
-  } catch (err) {
-    log(`újrapróbálom: ${err instanceof Error ? err.message : err}`);
-  }
-  // The router may have moved the unit to another address.
-  const hit = (await discover(lan)).find((f) => f.mac === mac);
-  if (!hit) throw new Error("A klíma nem látszik a hálózaton.");
-  let next: Unit = { ...unit, host: hit.host, kind: hit.kind, devtype: hit.devtype };
-  await keepUnit(next);
-  if (next.kind === "aplus" && !next.access) next = await connect(lan, next, keepUnit);
-  return exchange(lan, next, change);
+  if (mac === DEMO.mac) return demoExchange(change);
+  if (isWeb) return api<AcState>("control", { mac, change });
+  return control(lan, { find: findUnit, keep: keepUnit, freeName }, mac, change);
 }

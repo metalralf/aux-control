@@ -7,7 +7,24 @@ Mobil app AUX klímához, felhő, szerver és gyári app nélkül. A telefon kö
 ## Telepítés
 
 - **Android:** minden `main` push után új APK készül a Releases oldalra.
-- **iPhone:** Actions → iOS → Run workflow. Az elkészült, aláíratlan IPA Sideloadlyval vagy AltStore-ral telepíthető.
+- **iPhone, egyszerűen:** a webes változat a saját szerverről, lásd lent.
+- **iPhone, natívan:** Actions → iOS → Run workflow. Az elkészült, aláíratlan IPA Sideloadlyval vagy AltStore-ral telepíthető.
+
+## Webes változat (iPhone, laptop)
+
+Az otthoni hálózaton futó szerver beszél a klímákkal, a böngésző pedig vele.
+
+```bash
+git clone https://github.com/metalralf/aux-control && cd aux-control
+echo 'AUX_PASSWORD=legalább-8-karakter' > .env
+docker compose up -d --build
+```
+
+1. Safariban nyisd meg: `http://<a szerver IP-je>:3100`.
+2. Megosztás → Főképernyőhöz adás.
+3. Az ikonról indítva lépj be, majd Eszközök → illeszd be az Android appból másolt kódot.
+
+Frissítés: `git pull && docker compose up -d --build`. Több hálózati kártyánál a `LAN_IP` mondja meg, melyik címen vannak a klímák, a `PORT` a portot állítja. A klímák kódja a szerveren marad. HTTP-n fut, ezért ne nyisd ki az internet felé: kívülről VPN-nel érd el.
 
 ## Párosítás
 
