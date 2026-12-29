@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { connect, discover, exchange, type Unit } from "./lib/ac";
+import { demoExchange } from "./lib/demo";
 import { lan } from "./lib/lan";
 import { log } from "./lib/log";
 import type { AcState } from "./lib/state";
@@ -63,6 +64,7 @@ export function useUnit(mac: string) {
 async function attempt(mac: string, change?: Partial<AcState>): Promise<AcState> {
   const unit = findUnit(mac);
   if (!unit) throw new Error("Ez a klíma már nincs a listában.");
+  if (unit.kind === "demo") return demoExchange(change);
   try {
     return await exchange(lan, unit, change);
   } catch (err) {

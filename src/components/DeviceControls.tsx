@@ -65,9 +65,9 @@ const TOGGLES = [
 
 const picked = (e: unknown) => (e as { target: { value: unknown } }).target.value;
 
-function Section({ label, children }: { label: string; children: ComponentChildren }) {
+function Section({ label, tour, children }: { label: string; tour?: string; children: ComponentChildren }) {
   return (
-    <Box>
+    <Box data-tour={tour}>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75 }}>
         {label}
       </Typography>
@@ -83,7 +83,10 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.25 }}>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1 }}>
+      <Box
+        data-tour="temperature"
+        sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1 }}
+      >
         <IconButton aria-label="Hidegebb" disabled={degrees <= 16} onClick={() => step(-0.5)}>
           <Remove />
         </IconButton>
@@ -95,7 +98,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         </IconButton>
       </Box>
 
-      <Section label="Üzemmód">
+      <Section label="Üzemmód" tour="mode">
         <Box sx={{ display: "flex", gap: 0.5 }}>
           {MODES.map(([key, icon]) => (
             <ToggleButton
@@ -121,7 +124,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         </Box>
       </Section>
 
-      <Section label="Ventilátor">
+      <Section label="Ventilátor" tour="fan">
         <Select
           fullWidth
           size="small"
@@ -160,7 +163,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         </Box>
       </Section>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 0.75 }}>
+      <Box data-tour="extras" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 0.75 }}>
         {TOGGLES.map(([key, name, icon]) => (
           <Box
             key={key}

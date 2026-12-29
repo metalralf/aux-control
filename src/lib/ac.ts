@@ -14,13 +14,13 @@ export type Unit = {
   mac: string;
   name: string;
   host: string | null;
-  kind: "aplus" | "legacy";
+  kind: "aplus" | "legacy" | "demo";
   devtype?: number;
   /** Handed out once by some modules: kept as soon as it is known. */
   passcode?: string;
   access?: Access;
 };
-export type Found = Pick<Unit, "mac" | "kind" | "devtype"> & { host: string; locked?: boolean };
+export type Found = Pick<Unit, "mac" | "devtype"> & { kind: "aplus" | "legacy"; host: string; locked?: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));

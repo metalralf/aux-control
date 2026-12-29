@@ -17,11 +17,12 @@ import { useEffect, useState } from "preact/hooks";
 import { connect, discover, type Found, pair, waitFor } from "../lib/ac";
 import { lan } from "../lib/lan";
 import { log } from "../lib/log";
-import { allUnits, findUnit, keepUnit } from "../store";
+import { allUnits, findUnit, freeName, keepUnit } from "../store";
+import { UnitList } from "./UnitList";
 
 const text = (e: unknown) => (e as { target: { value: string } }).target.value;
 
-export function PairView({ onDone }: { onDone: () => void }) {
+export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; onDemo: () => void }) {
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -69,28 +70,30 @@ export function PairView({ onDone }: { onDone: () => void }) {
     setStep("Összekapcsolódom a klímával, ez egy percig is eltarthat…");
     const old = findUnit(f.mac);
     const { locked: _, ...rest } = f;
-    const unit = { name: "Klíma", ...old, ...rest, ...(passcode ? { passcode } : {}) };
+    const unit = { name: freeName(), ...old, ...rest, ...(passcode ? { passcode } : {}) };
     await connect(lan, unit, keepUnit);
     if (unit.kind === "legacy") await keepUnit(unit);
-    onDone();
+    onDone(unit.mac);
   }
+
+  const known = (f: Found) => findUnit(f.mac);
 
   const startPair = () =>
     run(async () => {
-      const known = allUnits().map((u) => u.mac);
+      const before = allUnits().map((u) => u.mac);
       const got = await pair(lan, ssid, password, setStep);
       setPassword("");
       // The module may never hand its passcode out again, so it is kept before anything else.
       if (got) {
         const old = findUnit(got.mac);
-        await keepUnit({ name: "Klíma", ...old, access: undefined, ...got, host: null, kind: "aplus" });
+        await keepUnit({ name: freeName(), ...old, access: undefined, ...got, host: null, kind: "aplus" });
       }
       setStep(
         canJoin
           ? "Várom, hogy a klíma megjelenjen az otthoni wifin…"
           : "Lépj vissza az otthoni wifire. Várom, hogy a klíma megjelenjen…",
       );
-      const hit = await waitFor(lan, got?.mac ?? null, known);
+      const hit = await waitFor(lan, got?.mac ?? null, before);
       if (!hit) {
         throw new Error(
           got
@@ -110,8 +113,9 @@ export function PairView({ onDone }: { onDone: () => void }) {
   return (
     <Box>
       <Typography variant="h5" sx={{ mb: 2 }}>
-        Klíma hozzáadása
+        Eszközök
       </Typography>
+      <UnitList onDemo={onDemo} />
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -185,8 +189,13 @@ export function PairView({ onDone }: { onDone: () => void }) {
             Keresés a hálózaton
           </Button>
           {found?.map((f) => (
-            <Button key={f.mac} variant="contained" disabled={busy} onClick={() => run(() => add(f))}>
-              {f.host} hozzáadása
+            <Button
+              key={f.mac}
+              variant={known(f) ? "outlined" : "contained"}
+              disabled={busy}
+              onClick={() => run(() => add(f))}
+            >
+              {known(f) ? `${known(f)?.name} (${f.host}) újracsatlakoztatása` : `${f.host} hozzáadása`}
             </Button>
           ))}
           {found && !found.length && (

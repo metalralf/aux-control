@@ -15,6 +15,8 @@ import { useEffect, useState } from "preact/hooks";
 import { DeviceCard } from "./components/DeviceCard";
 import { LogView } from "./components/LogView";
 import { PairView } from "./components/PairView";
+import { Tour } from "./components/Tour";
+import { DEMO } from "./lib/demo";
 import { loadUnits, useUnits } from "./store";
 import { theme } from "./theme";
 
@@ -24,6 +26,14 @@ export function App() {
   const units = useUnits();
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [tour, setTour] = useState(false);
+  const several = units.length > 1;
+
+  function show(mac: string) {
+    setOpen(mac);
+    setTab(0);
+  }
 
   useEffect(() => {
     SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
@@ -43,7 +53,15 @@ export function App() {
           pb: `calc(84px + ${inset("bottom")})`,
         }}
       >
-        {tab === 0 && units.map((u) => <DeviceCard key={u.mac} unit={u} />)}
+        {tab === 0 &&
+          units.map((u) => (
+            <DeviceCard
+              key={u.mac}
+              unit={u}
+              open={!several || open === u.mac}
+              onToggle={several ? () => setOpen(open === u.mac ? null : u.mac) : undefined}
+            />
+          ))}
         {tab === 0 && ready && !units.length && (
           <Box sx={{ textAlign: "center", pt: 12, display: "grid", gap: 2, justifyItems: "center" }}>
             <AcUnit sx={{ fontSize: 56, color: "primary.main" }} />
@@ -53,7 +71,15 @@ export function App() {
             </Button>
           </Box>
         )}
-        {tab === 1 && <PairView onDone={() => setTab(0)} />}
+        {tab === 1 && (
+          <PairView
+            onDone={show}
+            onDemo={() => {
+              show(DEMO.mac);
+              setTour(true);
+            }}
+          />
+        )}
         {tab === 2 && <LogView />}
       </Box>
       <Paper
@@ -78,10 +104,11 @@ export function App() {
           sx={{ maxWidth: 720, mx: "auto", bgcolor: "transparent", height: 64 }}
         >
           <BottomNavigationAction label="Klímák" icon={<AcUnit />} />
-          <BottomNavigationAction label="Hozzáadás" icon={<WifiFind />} />
+          <BottomNavigationAction label="Eszközök" icon={<WifiFind />} />
           <BottomNavigationAction label="Napló" icon={<Terminal />} />
         </BottomNavigation>
       </Paper>
+      {tour && tab === 0 && <Tour onEnd={() => setTour(false)} />}
     </ThemeProvider>
   );
 }
