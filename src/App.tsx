@@ -1,0 +1,87 @@
+import { SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { AcUnit, Terminal, WifiFind } from "@mui/icons-material";
+import {
+  alpha,
+  BottomNavigation,
+  BottomNavigationAction,
+  Box,
+  Button,
+  CssBaseline,
+  Paper,
+  ThemeProvider,
+  Typography,
+} from "@mui/material";
+import { useEffect, useState } from "preact/hooks";
+import { DeviceCard } from "./components/DeviceCard";
+import { LogView } from "./components/LogView";
+import { PairView } from "./components/PairView";
+import { loadUnits, useUnits } from "./store";
+import { theme } from "./theme";
+
+const inset = (side: string) => `var(--safe-area-inset-${side}, env(safe-area-inset-${side}, 0px))`;
+
+export function App() {
+  const units = useUnits();
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState(0);
+
+  useEffect(() => {
+    SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
+    loadUnits().finally(() => setReady(true));
+  }, []);
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Box
+        component="main"
+        sx={{
+          maxWidth: 720,
+          mx: "auto",
+          px: 1.5,
+          pt: `calc(16px + ${inset("top")})`,
+          pb: `calc(84px + ${inset("bottom")})`,
+        }}
+      >
+        {tab === 0 && units.map((u) => <DeviceCard key={u.mac} unit={u} />)}
+        {tab === 0 && ready && !units.length && (
+          <Box sx={{ textAlign: "center", pt: 12, display: "grid", gap: 2, justifyItems: "center" }}>
+            <AcUnit sx={{ fontSize: 56, color: "primary.main" }} />
+            <Typography variant="h5">Még nincs klíma</Typography>
+            <Button variant="contained" size="large" onClick={() => setTab(1)}>
+              Klíma hozzáadása
+            </Button>
+          </Box>
+        )}
+        {tab === 1 && <PairView onDone={() => setTab(0)} />}
+        {tab === 2 && <LogView />}
+      </Box>
+      <Paper
+        elevation={0}
+        sx={{
+          position: "fixed",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 1100,
+          borderRadius: 0,
+          borderTop: (th) => `1px solid ${th.palette.divider}`,
+          backdropFilter: "blur(14px)",
+          backgroundColor: (th) => alpha(th.palette.background.paper, 0.9),
+          pb: inset("bottom"),
+        }}
+      >
+        <BottomNavigation
+          value={tab}
+          onChange={(_: unknown, v: number) => setTab(v)}
+          showLabels
+          sx={{ maxWidth: 720, mx: "auto", bgcolor: "transparent", height: 64 }}
+        >
+          <BottomNavigationAction label="Klímák" icon={<AcUnit />} />
+          <BottomNavigationAction label="Hozzáadás" icon={<WifiFind />} />
+          <BottomNavigationAction label="Napló" icon={<Terminal />} />
+        </BottomNavigation>
+      </Paper>
+    </ThemeProvider>
+  );
+}

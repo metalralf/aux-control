@@ -1,0 +1,36 @@
+name: iOS
+
+# Started by hand: macOS minutes count for more than Linux ones in a private repository.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: node_modules/.bin/cap sync ios
+      - name: Build without signing
+        run: >
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release
+          -destination "generic/platform=iOS" -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Pack the IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr aux-control-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aux-control-ios
+          path: aux-control-unsigned.ipa
+          if-no-files-found: error

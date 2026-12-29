@@ -1,0 +1,10 @@
+{
+  "name": "aux-lan",
+  "version": "0.1.0",
+  "description": "UDP, TCP and Wi-Fi access for AUX Control",
+  "license": "MIT",
+  "author": "metalralf",
+  "homepage": "https://github.com/metalralf/aux-control",
+  "files": ["android", "ios", "Package.swift"],
+  "capacitor": { "ios": { "src": "ios" }, "android": { "src": "android" } }
+}

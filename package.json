@@ -1,0 +1,36 @@
+{
+  "name": "aux-control",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "bun test",
+    "lint": "biome check src/",
+    "lint:fix": "biome check --write src/",
+    "sync": "cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "preact": "^11.3.0",
+    "aux-lan": "file:./plugins/lan"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@capacitor/cli": "^9.2.1",
+    "@preact/preset-vite": "^2.10.6",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
