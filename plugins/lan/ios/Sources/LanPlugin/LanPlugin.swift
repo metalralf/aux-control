@@ -10,6 +10,7 @@ public class LanPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "info", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ssid", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "joinAp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "leaveAp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "udp", returnType: CAPPluginReturnPromise),
@@ -41,6 +42,9 @@ public class LanPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         call.resolve(out)
     }
+
+    /// The name of the Wi-Fi needs an entitlement a sideloaded app does not get.
+    @objc func ssid(_ call: CAPPluginCall) { call.resolve() }
 
     @objc func joinAp(_ call: CAPPluginCall) { call.reject("join the hotspot in Settings", "UNSUPPORTED") }
 

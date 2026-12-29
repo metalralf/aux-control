@@ -4,6 +4,7 @@ import { registerPlugin } from "@capacitor/core";
 export interface Lan {
   prepare(): Promise<void>;
   info(): Promise<{ ip?: string; prefix?: number; canJoin: boolean }>;
+  ssid(o: { ask: boolean }): Promise<{ name?: string }>;
   joinAp(o: { prefix: string; timeoutMs: number }): Promise<void>;
   leaveAp(): Promise<void>;
   udp(o: { hosts: string[]; port: number; data: string; timeoutMs: number; first?: boolean }): Promise<{

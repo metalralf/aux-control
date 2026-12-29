@@ -1,3 +1,4 @@
+import { Wifi } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -6,6 +7,8 @@ import {
   CardContent,
   Checkbox,
   FormControlLabel,
+  IconButton,
+  InputAdornment,
   LinearProgress,
   TextField,
   Typography,
@@ -33,7 +36,20 @@ export function PairView({ onDone }: { onDone: () => void }) {
       (i) => setCanJoin(i.canJoin),
       () => {},
     );
+    fillSsid(false);
   }, []);
+
+  /** Fills in the name of the current Wi-Fi; asks for the permission only on a tap. */
+  async function fillSsid(ask: boolean) {
+    if (ask) setError("");
+    try {
+      const { name } = await lan.ssid({ ask });
+      if (name && !name.startsWith("AC-")) setSsid((typed) => (ask ? name : typed || name));
+      else if (ask) setError("Nem látom a wifi nevét. Legyél az otthoni wifin, és kapcsold be a helymeghatározást.");
+    } catch {
+      if (ask) setError("A wifi nevéhez az Android a pontos helyadat engedélyét kéri. Kézzel is beírhatod.");
+    }
+  }
 
   async function run(work: () => Promise<void>) {
     setError("");
@@ -126,7 +142,20 @@ export function PairView({ onDone }: { onDone: () => void }) {
             label="Otthoni wifi neve"
             value={ssid}
             onChange={(e: unknown) => setSsid(text(e))}
-            slotProps={{ htmlInput: { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off" } }}
+            slotProps={{
+              htmlInput: { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off" },
+              input: canJoin
+                ? {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton aria-label="A jelenlegi wifi neve" edge="end" onClick={() => fillSsid(true)}>
+                          <Wifi />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }
+                : undefined,
+            }}
           />
           <TextField
             label="Wifi jelszó"

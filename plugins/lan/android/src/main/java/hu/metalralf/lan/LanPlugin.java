@@ -7,6 +7,7 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
 import android.os.PatternMatcher;
@@ -44,7 +45,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @CapacitorPlugin(
     name = "Lan",
-    permissions = { @Permission(alias = "lan", strings = { "android.permission.ACCESS_LOCAL_NETWORK" }) }
+    permissions = {
+        @Permission(alias = "lan", strings = { "android.permission.ACCESS_LOCAL_NETWORK" }),
+        @Permission(
+            alias = "location",
+            strings = { "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION" }
+        )
+    }
 )
 public class LanPlugin extends Plugin {
 
@@ -101,6 +108,39 @@ public class LanPlugin extends Plugin {
                     break;
                 }
             }
+        }
+        call.resolve(out);
+    }
+
+    /** The name of the current Wi-Fi. Without `ask` it stays silent when it may not know. */
+    @PluginMethod
+    public void ssid(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            readSsid(call);
+        } else if (call.getBoolean("ask", false)) {
+            requestPermissionForAlias("location", call, "locationAnswered");
+        } else {
+            call.resolve(new JSObject());
+        }
+    }
+
+    @PermissionCallback
+    private void locationAnswered(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            readSsid(call);
+        } else {
+            call.reject("precise location denied", "PERMISSION");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void readSsid(PluginCall call) {
+        WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        String name = wifi.getConnectionInfo().getSSID();
+        JSObject out = new JSObject();
+        // A readable name comes in quotes; anything else is hexadecimal or "<unknown ssid>".
+        if (name != null && name.length() > 2 && name.startsWith("\"") && name.endsWith("\"")) {
+            out.put("name", name.substring(1, name.length() - 1));
         }
         call.resolve(out);
     }
