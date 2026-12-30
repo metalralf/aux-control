@@ -1,7 +1,7 @@
 {
   "name": "AUX Control",
-  "short_name": "Klíma",
-  "lang": "hu",
+  "short_name": "AUX Control",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B1015",

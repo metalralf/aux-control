@@ -2,6 +2,7 @@ import { AcUnit } from "@mui/icons-material";
 import { Alert, Box, Button, TextField, Typography } from "@mui/material";
 import { useState } from "preact/hooks";
 import { api } from "../backend";
+import { explain, t } from "../i18n";
 
 export function LoginView({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -13,7 +14,7 @@ export function LoginView({ onDone }: { onDone: () => void }) {
       await api("login", { password });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(explain(err));
     }
   }
 
@@ -33,14 +34,14 @@ export function LoginView({ onDone }: { onDone: () => void }) {
       {error && <Alert severity="error">{error}</Alert>}
       <input type="text" name="username" autoComplete="username" value="aux" readOnly hidden />
       <TextField
-        label="Jelszó"
+        label={t("login.password")}
         type="password"
         value={password}
         onChange={(e: unknown) => setPassword((e as { target: { value: string } }).target.value)}
         slotProps={{ htmlInput: { autoComplete: "current-password" } }}
       />
       <Button type="submit" variant="contained" size="large" disabled={!password}>
-        Belépés
+        {t("login.enter")}
       </Button>
     </Box>
   );

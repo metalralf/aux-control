@@ -1,6 +1,7 @@
 /** Finding, adding, pairing and controlling the units. */
 import { type Access, APLUS_PORT, Aplus, askPasscode, findAccess } from "./aplus";
 import { b64, hex, unb64, unhex } from "./bytes";
+import { AppError, message, type StepCode } from "./error";
 import { HELLO, pack, REPLY, readFrame, readSetupReply, SETUP, setupMessage, unpack } from "./frames";
 import type { Lan } from "./lan";
 import { helloPacket, LEGACY_PORT, Legacy, legacySetup, readHello } from "./legacy";
@@ -23,7 +24,6 @@ export type Unit = {
 export type Found = Pick<Unit, "mac" | "devtype"> & { kind: "aplus" | "legacy"; host: string; locked?: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The other addresses of the subnet, for a phone that may not broadcast. Up to a /23. */
 export function neighbours(ip: string, prefix: number): string[] {
@@ -39,7 +39,7 @@ export function neighbours(ip: string, prefix: number): string[] {
 export async function discover(lan: Lan): Promise<Found[]> {
   await lan.prepare();
   const { ip, prefix } = await lan.info();
-  if (!ip) throw new Error("A telefon nincs wifin.");
+  if (!ip) throw new AppError("noWifi");
   const found = new Map<string, Found>();
   const round = async (hosts: string[]) => {
     const [newer, older] = await Promise.all([
@@ -59,47 +59,47 @@ export async function discover(lan: Lan): Promise<Found[]> {
   };
   await round(["255.255.255.255"]);
   if (!found.size) await round(neighbours(ip, prefix ?? 24));
-  log(`keresés: ${found.size} klíma (${[...found.values()].map((f) => `${f.host} ${f.kind}`).join(", ") || "-"})`);
+  log(`search: ${found.size} units (${[...found.values()].map((f) => `${f.host} ${f.kind}`).join(", ") || "-"})`);
   return [...found.values()];
 }
 
 /** Sends the home network to the unit through its own hotspot. */
-export async function pair(lan: Lan, ssid: string, password: string, step: (s: string) => void) {
+export async function pair(lan: Lan, ssid: string, password: string, step: (s: StepCode) => void) {
   setupMessage(ssid, password, 1);
   await lan.prepare();
   const { canJoin } = await lan.info();
   if (canJoin) {
-    step("Válaszd ki az AC-XXXX hálózatot a felugró ablakban.");
+    step("choose");
     await lan.joinAp({ prefix: "AC-", timeoutMs: 60000 }).catch((err) => {
-      log(`csatlakozás az AC wifihez: ${message(err)}`);
-      throw new Error("Nem sikerült az AC-XXXX wifihez csatlakozni. Reseteld a klímát, és próbáld újra.");
+      log(`joining the hotspot: ${message(err)}`);
+      throw new AppError("apFailed");
     });
   }
   try {
     const { ip } = await lan.info();
-    log(`a klíma wifijén, saját cím: ${ip ?? "nincs"}`);
-    step("Küldöm a klímának a wifi adatait…");
+    log(`on the hotspot of the unit, own address: ${ip ?? "none"}`);
+    step("send");
     const hosts = [AP_HOST, "255.255.255.255"];
     for (let turn = 1; turn <= 4; turn++) {
       const data = b64(setupMessage(ssid, password, turn));
       const { replies, failed } = await lan.udp({ hosts, port: HELLO_PORT, data, timeoutMs: 3000, first: true });
-      log(`párosítás ${turn}. próba: ${replies.length} válasz, ${failed} küldési hiba`);
+      log(`pairing, attempt ${turn}: ${replies.length} answers, ${failed} not sent`);
       for (const r of replies) {
         const raw = unb64(r.data);
         const m = unpack(raw);
         // The content may carry the passcode, so only the kind and the size are logged.
-        log(`válasz: ${m ? m.kind.toString(16) : `ismeretlen, ${hex(raw.slice(0, 6))}`}, ${raw.length} bájt`);
+        log(`answer: ${m ? m.kind.toString(16) : `unknown, ${hex(raw.slice(0, 6))}`}, ${raw.length} bytes`);
         const got = m?.kind === REPLY + SETUP ? readSetupReply(m.payload) : null;
         if (got) {
-          log(`elfogadta, kód: ${got.passcode ? "van" : "nincs"}`);
+          log(`accepted, passcode: ${got.passcode ? "yes" : "no"}`);
           return { mac: hex(got.mac), passcode: got.passcode ? hex(got.passcode) : undefined };
         }
       }
     }
-    step("Nincs válasz, próbálom a régebbi módszert…");
+    step("older");
     const data = b64(legacySetup(ssid, password));
     for (let turn = 0; turn < 3; turn++) await lan.udp({ hosts, port: LEGACY_PORT, data, timeoutMs: 700 });
-    log("régi típusú párosítás elküldve, erre nem jön visszajelzés");
+    log("older pairing sent, it is never acknowledged");
     return null;
   } finally {
     await lan.leaveAp();
@@ -123,10 +123,10 @@ export async function waitFor(lan: Lan, mac: string | null, known: string[], tri
 
 /** Makes sure the unit can be controlled; `keep` stores what is learnt on the way at once. */
 export async function connect(lan: Lan, unit: Unit, keep: (u: Unit) => Promise<void>): Promise<Unit> {
-  if (!unit.host) throw new Error("A klíma még nem látszik a hálózaton.");
+  if (!unit.host) throw new AppError("unseen");
   if (unit.kind === "legacy") {
     if (!(await new Legacy(lan, unit.host, unit.mac, unit.devtype ?? 0x4e2a).open())) {
-      throw new Error("A klíma nem válaszol.");
+      throw new AppError("noAnswer");
     }
     return unit;
   }
@@ -134,7 +134,7 @@ export async function connect(lan: Lan, unit: Unit, keep: (u: Unit) => Promise<v
   let access = unit.passcode ? await findAccess(lan, unit.host, unit.mac, unhex(unit.passcode)) : null;
   if (!access) {
     const code = await askPasscode(lan, unit.host);
-    log(`kód kérése a klímától: ${code ? "megkaptuk" : "nem adta ki"}`);
+    log(`asked for the passcode: ${code ? "got it" : "refused"}`);
     if (code) {
       next = { ...next, passcode: hex(code) };
       await keep(next);
@@ -142,7 +142,7 @@ export async function connect(lan: Lan, unit: Unit, keep: (u: Unit) => Promise<v
     if (code || !unit.passcode) access = await findAccess(lan, unit.host, unit.mac, code);
   }
   if (!access) {
-    throw new Error("A klíma nem enged vezérelni. Reseteld a wifijét, és párosítsd itt, az appban.");
+    throw new AppError("notAllowed");
   }
   next = { ...next, access };
   await keep(next);
@@ -151,16 +151,16 @@ export async function connect(lan: Lan, unit: Unit, keep: (u: Unit) => Promise<v
 
 /** Reads the state, after writing the change if there is one. */
 export async function exchange(lan: Lan, unit: Unit, change?: Partial<AcState>): Promise<AcState> {
-  if (!unit.host) throw new Error("A klíma még nem látszik a hálózaton.");
+  if (!unit.host) throw new AppError("unseen");
   let session: Aplus | Legacy | null;
   if (unit.kind === "legacy") {
     session = new Legacy(lan, unit.host, unit.mac, unit.devtype ?? 0x4e2a);
     if (!(await session.open())) session = null;
   } else {
-    if (!unit.access) throw new Error("A klíma még nincs összekötve.");
+    if (!unit.access) throw new AppError("notConnected");
     session = await Aplus.open(lan, unit.host, unit.mac, unit.access);
   }
-  if (!session) throw new Error("A klíma nem válaszol.");
+  if (!session) throw new AppError("noAnswer");
   const s = session;
   try {
     // The unit serves one request at a time and may be busy.
@@ -174,10 +174,10 @@ export async function exchange(lan: Lan, unit: Unit, change?: Partial<AcState>):
     };
     const settings = () => ask(readFrame(SETTINGS), (d) => isAnswer(d, SETTINGS));
     let data = await settings();
-    if (!data) throw new Error("A klíma nem küldte el az állapotát.");
+    if (!data) throw new AppError("noState");
     if (change) {
       if (!(await ask(writeFrame(data, change), (d) => d[0] === 0xbb && d[2] === 7))) {
-        throw new Error("A klíma nem igazolta vissza a parancsot.");
+        throw new AppError("notConfirmed");
       }
       data = (await settings()) ?? data;
     }

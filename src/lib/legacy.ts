@@ -1,6 +1,7 @@
 /** The older module: the classic Broadlink protocol, UDP 80. */
 import { cbc } from "@noble/ciphers/aes.js";
 import { b64, concat, hex, le16, unb64, unhex, utf8 } from "./bytes";
+import { AppError } from "./error";
 import type { Lan } from "./lan";
 
 export const LEGACY_PORT = 80;
@@ -35,7 +36,7 @@ export function legacySetup(ssid: string, password: string): Uint8Array {
   const p = new Uint8Array(0x88);
   const name = utf8(ssid);
   const secret = utf8(password);
-  if (!name.length || name.length > 32 || secret.length > 32) throw new Error("Hibás wifi név vagy jelszó.");
+  if (!name.length || name.length > 32 || secret.length > 32) throw new AppError("badWifi");
   p[0x26] = 0x14;
   p.set(name, 68);
   p.set(secret, 100);
@@ -78,8 +79,8 @@ export class Legacy {
     const got = unb64(replies[0].data);
     if (got.length < 0x38) return null;
     const error = got[0x22] | (got[0x23] << 8);
-    if (error === 0xffff) throw new Error("A klímát egy gyári app zárolta. Töröld onnan, és párosítsd újra itt.");
-    if (error) throw new Error(`A klíma hibát jelzett: ${error.toString(16)}`);
+    if (error === 0xffff) throw new AppError("locked");
+    if (error) throw new AppError("unitError", error.toString(16));
     return cbc(this.key, IV, { disablePadding: true }).decrypt(got.slice(0x38));
   }
 

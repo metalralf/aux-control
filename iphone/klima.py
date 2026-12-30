@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""AUX klima iPhone-on, szerver nelkul, az a-Shell mini appban.
+"""Controls AUX air conditioners from an iPhone, in the a-Shell mini app, without a server.
 
-    klima    megnyitja a feluletet
+    klima    opens the page
 
 The protocol is a port of src/lib, itself based on github.com/maxmirazh33/aircore (MIT).
 """
@@ -31,10 +31,12 @@ UI = {}  # path: zlib + base64, filled in by build.py
 DOCS = os.path.join(os.path.expanduser("~"), "Documents")
 DATA = os.environ.get("KLIMA_DATA") or os.path.join(DOCS, ".klima.json")
 WAIT = 3.0
+# As in src/lib/names.ts.
+DEFAULT_NAMES = ("AC", "Klíma")
 
 
 class KlimaError(Exception):
-    pass
+    """Its text is a code, or "code: detail"; the page has the words for it in src/i18n."""
 
 
 LOG = collections.deque(maxlen=400)
@@ -277,7 +279,7 @@ def read_change(raw):
     if raw is None:
         return None
     if not isinstance(raw, dict):
-        raise KlimaError("Hibás kérés.")
+        raise KlimaError("badRequest")
     out = {k: raw[k] for k in FLAGS if isinstance(raw.get(k), bool)}
     for key, table in (("mode", MODES), ("fanSpeed", FANS)):
         if isinstance(raw.get(key), str) and raw[key] in table:
@@ -289,7 +291,7 @@ def read_change(raw):
         if type(raw.get(key)) is int and raw[key] in allowed:
             out[key] = raw[key]
     if not out:
-        raise KlimaError("Hibás kérés.")
+        raise KlimaError("badRequest")
     return out
 
 
@@ -325,7 +327,7 @@ class Link:
             if len(self.buffer) >= 4:
                 size = int.from_bytes(self.buffer[2:4], "little")
                 if self.buffer[:2] != b"\xa5\xa5" or not 10 <= size <= 4096:
-                    raise KlimaError("A klíma ismeretlen választ küldött.")
+                    raise KlimaError("strange")
                 if len(self.buffer) >= size:
                     message, self.buffer = unpack(self.buffer[:size]), self.buffer[size:]
                     if message:
@@ -348,7 +350,7 @@ class Session:
             opener = md5(bytes.fromhex(access["secret"]) + (address[::-1] if access["reversed"] else address))
             self.link.send(SESSION, cbc_encrypt(opener, self.key) + md5(self.key))
             if not self.ask(read_frame(SETTINGS), lambda d: is_answer(d, SETTINGS)):
-                raise KlimaError("A klíma nem válaszol.")
+                raise KlimaError("noAnswer")
         except BaseException:
             self.close()
             raise
@@ -419,10 +421,10 @@ def find_access(unit, passcode):
             access = {"secret": secret.hex(), "counted": counted, "reversed": reverse}
             try:
                 Session(unit, access).close()
-                log("a klíma válaszol")
+                log("the unit answers")
                 return access
             except (KlimaError, OSError) as err:
-                log(f"próba{', számlálóval' if counted else ''}{', fordított MAC' if reverse else ''}: {err}")
+                log(f"trying{', counted' if counted else ''}{', turned MAC' if reverse else ''}: {err}")
     return None
 
 
@@ -457,7 +459,7 @@ class Legacy:
         p[0x30:0x37] = b"Test  1"
         got = self.send(0x65, bytes(p))
         if not got or len(got) < 0x14:
-            raise KlimaError("A klíma nem válaszol.")
+            raise KlimaError("noAnswer")
         self.id, self.key = got[:4], got[4:0x14]
 
     def send(self, command, payload):
@@ -475,9 +477,9 @@ class Legacy:
         got = replies[0][1]
         error = int.from_bytes(got[0x22:0x24], "little")
         if error == 0xFFFF:
-            raise KlimaError("A klímát egy gyári app zárolta. Töröld onnan, és párosítsd újra.")
+            raise KlimaError("locked")
         if error:
-            raise KlimaError(f"A klíma hibát jelzett: {error:x}")
+            raise KlimaError(f"unitError: {error:x}")
         return cbc_decrypt(self.key, got[0x38:], LEGACY_IV, pad=False)
 
     def ask(self, frame, fits):
@@ -521,7 +523,7 @@ def own_network():
         except OSError:
             net = None
     if not net or not net.is_private or net.is_loopback:
-        raise KlimaError("A telefon nincs wifin.")
+        raise KlimaError("noWifi")
     return net
 
 
@@ -541,7 +543,7 @@ def discover(net):
             found.setdefault(f["mac"], f)
         if found:
             break
-    log(f"keresés: {len(found)} klíma ({', '.join(f['host'] + ' ' + f['kind'] for f in found.values()) or '-'})")
+    log(f"search: {len(found)} units ({', '.join(f['host'] + ' ' + f['kind'] for f in found.values()) or '-'})")
     return list(found.values())
 
 
@@ -580,7 +582,7 @@ def from_share_code(text):
         units = []
     good = [u for u in map(read_unit, units if isinstance(units, list) else []) if u]
     if not good:
-        raise KlimaError("Ez nem érvényes megosztási kód. Az egészet másold be.")
+        raise KlimaError("badCode")
     return good
 
 
@@ -615,11 +617,12 @@ class Klima:
                 self.data["units"].append(dict(unit))
             self.save()
 
-    def free_name(self):
-        taken, n = {u["name"] for u in self.data["units"]}, 2
-        name = "Klíma"
+    def free_name(self, base=None):
+        """The page sends the base in its own language."""
+        base = base if base in DEFAULT_NAMES else DEFAULT_NAMES[0]
+        taken, name, n = {u["name"] for u in self.data["units"]}, base, 2
         while name in taken:
-            name, n = f"Klíma {n}", n + 1
+            name, n = f"{base} {n}", n + 1
         return name
 
     def connect(self, unit):
@@ -632,21 +635,21 @@ class Klima:
         access = find_access(unit, code) if code else None
         if not access:
             new = ask_passcode(unit["host"])
-            log("kód kérése a klímától: " + ("megkaptuk" if new else "nem adta ki"))
+            log("asked for the passcode: " + ("got it" if new else "refused"))
             if new:
                 unit = {**unit, "passcode": new.hex()}
                 self.keep(unit)
             if new or not code:
                 access = find_access(unit, new)
         if not access:
-            raise KlimaError("A klíma nem adja ki a kódját. Vedd át az Android appból a megosztási kóddal.")
+            raise KlimaError("notAllowed")
         unit = {**unit, "access": access}
         self.keep(unit)
         return unit
 
     def exchange(self, unit, change):
         if not unit["host"]:
-            raise KlimaError("A klíma még nem látszik a hálózaton.")
+            raise KlimaError("unseen")
         if unit["kind"] == "aplus" and not unit.get("access"):
             unit = self.connect(unit)
         s = Legacy(unit) if unit["kind"] == "legacy" else Session(unit, unit["access"])
@@ -664,10 +667,10 @@ class Klima:
         try:
             data = settings()
             if not data:
-                raise KlimaError("A klíma nem küldte el az állapotát.")
+                raise KlimaError("noState")
             if change:
                 if not ask(write_frame(data, change), lambda d: len(d) > 2 and d[0] == 0xBB and d[2] == 7):
-                    raise KlimaError("A klíma nem igazolta vissza a parancsot.")
+                    raise KlimaError("notConfirmed")
                 data = settings() or data
             return parse(data, ask(read_frame(SENSOR), lambda d: is_answer(d, SENSOR)))
         finally:
@@ -678,20 +681,20 @@ class Klima:
         with self.locks.setdefault(mac, threading.Lock()):
             unit = self.find(mac)
             if not unit:
-                raise KlimaError("Ez a klíma már nincs a listában.")
+                raise KlimaError("gone")
             unit = dict(unit)
             try:
                 return self.exchange(unit, change)
             except (KlimaError, OSError) as err:
                 first = err
-                log(f"újrapróbálom: {err}")
+                log(f"trying again: {err}")
             # Only the home network is searched, never the one of a mobile provider.
             net = own_network()
             if unit["host"] and ipaddress.ip_address(unit["host"]) not in net:
-                raise KlimaError("A telefon nem az otthoni wifin van.")
+                raise KlimaError("notHome")
             hit = next((f for f in discover(net) if f["mac"] == mac), None)
             if not hit:
-                raise KlimaError("A klíma nem látszik a hálózaton. Az a-Shell elérheti a helyi hálózatot?") from first
+                raise KlimaError("notFound") from first
             unit["host"] = hit["host"]
             self.keep(unit)
             return self.exchange(unit, change)
@@ -703,7 +706,7 @@ class Klima:
         if name == "copy":
             # The clipboard of the page does not work in a-Shell's web view.
             if not in_ashell() or subprocess.run(["pbcopy"], input="\n".join(LOG).encode(), check=False).returncode:
-                raise KlimaError("Nem sikerült a vágólapra másolni.")
+                raise KlimaError("clipboard")
             return None
         if name == "units":
             return [{k: u[k] for k in ("mac", "name", "host", "kind")} for u in self.data["units"]]
@@ -715,25 +718,25 @@ class Klima:
         if name == "add":
             f = next((f for f in self.found if f["mac"] == b.get("mac")), None)
             if not f:
-                raise KlimaError("Előbb keresd meg a klímát a hálózaton.")
+                raise KlimaError("searchFirst")
             if f.get("locked"):
-                raise KlimaError("A klímát egy gyári app zárolta. Töröld onnan, és párosítsd újra.")
+                raise KlimaError("locked")
             rest = {k: v for k, v in f.items() if k != "locked"}
             with self.locks.setdefault(f["mac"], threading.Lock()):
-                self.connect({"name": self.free_name(), **(self.find(f["mac"]) or {}), **rest})
+                self.connect({"name": self.free_name(b.get("name")), **(self.find(f["mac"]) or {}), **rest})
             return None
         if name == "import":
             for u in from_share_code(str(b.get("code"))):
                 old = self.find(u["mac"])
                 # The shared name comes along, unless nobody has given it one.
-                if old and not re.fullmatch(r"Klíma( \d+)?", u["name"]):
+                if old and not re.fullmatch(rf"({'|'.join(DEFAULT_NAMES)})( \d+)?", u["name"]):
                     old["name"] = u["name"]
                 self.keep(u)
             return None
         if name == "rename":
             unit, new = self.find(b.get("mac")), str(b.get("name") or "").strip()[:40]
             if not unit or not new:
-                raise KlimaError("Hibás kérés.")
+                raise KlimaError("badRequest")
             unit["name"] = new
             self.save()
             return None
@@ -742,7 +745,7 @@ class Klima:
                 self.data["units"] = [u for u in self.data["units"] if u["mac"] != b.get("mac")]
                 self.save()
             return None
-        raise KlimaError("Nincs ilyen művelet.")
+        raise KlimaError("noAction")
 
 
 # --- the page -----------------------------------------------------------------
@@ -801,10 +804,10 @@ def make_handler(klima, stop):
             size = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(size) if size <= 100_000 else b""
             if not self.own_host() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
-                return self.reply(400, {"error": "Hibás kérés."})
+                return self.reply(400, {"error": "badRequest"})
             sent = re.search(r"(?:^|;\s*)klima=([\w-]+)", self.headers.get("Cookie") or "")
             if not sent or not hmac.compare_digest(sent[1].encode(), key.encode()):
-                return self.reply(401, {"error": "Írd be újra az a-Shellben: klima"})
+                return self.reply(401, {"error": "loginAgain"})
             if self.path == "/api/quit":
                 self.reply(200, {"result": None})
                 threading.Thread(target=stop, daemon=True).start()
@@ -814,11 +817,11 @@ def make_handler(klima, stop):
                 result = klima.api(self.path.removeprefix("/api/"), b if isinstance(b, dict) else {})
                 return self.reply(200, {"result": result})
             except KlimaError as err:
-                log(f"hiba: {err}")
+                log(f"error: {err}")
                 return self.reply(422, {"error": str(err)})
             except (OSError, ValueError) as err:
-                log(f"hiba: {err}")
-                return self.reply(422, {"error": f"A klíma nem érhető el ({err})."})
+                log(f"error: {err}")
+                return self.reply(422, {"error": "unreachable"})
 
     return Handler
 
@@ -869,7 +872,7 @@ class Page:
             except OSError as err:
                 if port == 0:
                     raise
-                log(f"a {port} port foglalt: {err}")
+                log(f"port {port} is taken: {err}")
         self.port = self.server.server_address[1]
         self.klima.data["port"] = self.port
         self.klima.save()
@@ -887,9 +890,9 @@ class Page:
                         self.server.socket.close()
                         self.listen()
                         misses = 0
-                        log("az oldal újraindult")
+                        log("the page was started again")
                     except OSError as err:
-                        log(f"az oldal nem indult újra: {err}")
+                        log(f"the page could not be started again: {err}")
 
     def stop(self):
         """Gives the port back. In a-Shell nothing else does: a command is not a process there."""
@@ -922,7 +925,7 @@ def install():
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(here, target)
     os.chmod(target, 0o700)
-    print("Telepítve. Legközelebb elég ennyi: klima")
+    print("Installed. Next time just type: klima")
 
 
 def open_page(klima):
@@ -939,7 +942,7 @@ def open_page(klima):
         page.start()
         url = f"http://127.0.0.1:{page.port}/k/{key}"
         show(url)
-        print("Fut a klíma felülete. Újra megnyitás: Enter. Kilépés: q és Enter.", flush=True)
+        print("The page is running. Open it again: Enter. Quit: q and Enter.", flush=True)
         for line in sys.stdin:
             if page.stopped.is_set() or line.strip().lower() in ("q", "quit", "exit"):
                 break
@@ -952,7 +955,7 @@ def open_page(klima):
         pass
     finally:
         page.stop()
-    print("Kilépett. Újraindítás: klima", flush=True)
+    print("Stopped. Start again: klima", flush=True)
 
 
 def main():

@@ -15,11 +15,14 @@ import {
 } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
 import { api, isWeb } from "../backend";
+import { explain, t } from "../i18n";
 import { discover, type Found, pair, waitFor } from "../lib/ac";
 import { addFound } from "../lib/control";
+import { AppError, message, type StepCode } from "../lib/error";
 import { lan } from "../lib/lan";
 import { log } from "../lib/log";
 import { allUnits, findUnit, freeName, keepUnit, loadUnits } from "../store";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { ShareView } from "./ShareView";
 import { UnitList } from "./UnitList";
 
@@ -30,7 +33,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [canJoin, setCanJoin] = useState(true);
-  const [step, setStep] = useState("");
+  const [step, setStep] = useState<StepCode | null>(null);
   const [error, setError] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
   const busy = !!step;
@@ -50,9 +53,9 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
     try {
       const { name } = await lan.ssid({ ask });
       if (name && !name.startsWith("AC-")) setSsid((typed) => (ask ? name : typed || name));
-      else if (ask) setError("Nem látom a wifi nevét. Legyél az otthoni wifin, és kapcsold be a helymeghatározást.");
+      else if (ask) setError(t("pair.noSsid"));
     } catch {
-      if (ask) setError("A wifi nevéhez az Android a pontos helyadat engedélyét kéri. Kézzel is beírhatod.");
+      if (ask) setError(t("pair.noPermission"));
     }
   }
 
@@ -61,18 +64,17 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
     try {
       await work();
     } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
-      log(`hiba: ${why}`);
-      setError(why);
+      log(`error: ${message(err)}`);
+      setError(explain(err));
     } finally {
-      setStep("");
+      setStep(null);
     }
   }
 
   async function add(f: Found, passcode?: string) {
-    setStep("Összekapcsolódom a klímával, ez egy percig is eltarthat…");
+    setStep("connect");
     if (isWeb) {
-      await api("add", { mac: f.mac });
+      await api("add", { mac: f.mac, name: t("name.default") });
       await loadUnits();
     } else {
       await addFound(lan, { find: findUnit, keep: keepUnit, freeName }, f, passcode);
@@ -92,33 +94,24 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
         const old = findUnit(got.mac);
         await keepUnit({ name: freeName(), ...old, access: undefined, ...got, host: null, kind: "aplus" });
       }
-      setStep(
-        canJoin
-          ? "Várom, hogy a klíma megjelenjen az otthoni wifin…"
-          : "Lépj vissza az otthoni wifire. Várom, hogy a klíma megjelenjen…",
-      );
+      setStep(canJoin ? "wait" : "waitManual");
       const hit = await waitFor(lan, got?.mac ?? null, before);
-      if (!hit) {
-        throw new Error(
-          got
-            ? "A klíma megkapta a wifit, de nem látom a hálózaton. Nézd át a wifi nevét és jelszavát."
-            : "A klíma nem válaszolt a párosításra, és a hálózaton sem látom. Másold ki a naplót.",
-        );
-      }
+      if (!hit) throw new AppError(got ? "pairedUnseen" : "pairFailed");
       await add(hit, got?.passcode);
     });
 
   const search = () =>
     run(async () => {
-      setStep("Keresem a klímát a hálózaton…");
+      setStep("search");
       setFound(await (isWeb ? api<Found[]>("discover") : discover(lan)));
     });
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ mb: 2 }}>
-        Eszközök
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+        <Typography variant="h5">{t("tab.devices")}</Typography>
+        <LanguageSwitch />
+      </Box>
       <UnitList onDemo={onDemo} />
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -127,7 +120,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
       )}
       {busy && (
         <Alert severity="info" icon={false} sx={{ mb: 2, "& .MuiAlert-message": { width: "100%" } }}>
-          {step}
+          {step && t(`step.${step}`)}
           <LinearProgress sx={{ mt: 1 }} />
         </Alert>
       )}
@@ -141,14 +134,12 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
             }}
             sx={{ display: "grid", gap: 1.5 }}
           >
-            <Typography variant="h6">Új párosítás</Typography>
+            <Typography variant="h6">{t("pair.title")}</Typography>
             <Typography variant="body2" color="text.secondary">
-              {canJoin
-                ? "Reseteld a klíma wifijét a távirányítón, és maradj a közelében."
-                : "Reseteld a klíma wifijét, majd a telefon beállításaiban csatlakozz az AC-XXXX hálózatra."}
+              {canJoin ? t("pair.intro") : t("pair.introManual")}
             </Typography>
             <TextField
-              label="Otthoni wifi neve"
+              label={t("pair.ssid")}
               value={ssid}
               onChange={(e: unknown) => setSsid(text(e))}
               slotProps={{
@@ -157,7 +148,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
                   ? {
                       endAdornment: (
                         <InputAdornment position="end">
-                          <IconButton aria-label="A jelenlegi wifi neve" edge="end" onClick={() => fillSsid(true)}>
+                          <IconButton aria-label={t("pair.currentSsid")} edge="end" onClick={() => fillSsid(true)}>
                             <Wifi />
                           </IconButton>
                         </InputAdornment>
@@ -167,7 +158,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
               }}
             />
             <TextField
-              label="Wifi jelszó"
+              label={t("pair.password")}
               type="password"
               value={password}
               onChange={(e: unknown) => setPassword(text(e))}
@@ -175,29 +166,24 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
             />
             <FormControlLabel
               control={<Checkbox checked={agreed} onChange={() => setAgreed(!agreed)} />}
-              label={
-                <Typography variant="body2">
-                  Tudom, hogy ez tartósan átírja a klímában a felhő címét, és az AC Freedom később nem biztos, hogy
-                  működik vele.
-                </Typography>
-              }
+              label={<Typography variant="body2">{t("pair.agree")}</Typography>}
             />
             <Button type="submit" variant="contained" size="large" disabled={busy || !ssid || !agreed}>
-              Párosítás
+              {t("pair.start")}
             </Button>
           </CardContent>
         </Card>
       )}
       {isWeb && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Új klímát az Android appban párosíts, utána kóddal add át ide.
+          {t("pair.web")}
         </Typography>
       )}
       <Card>
         <CardContent sx={{ display: "grid", gap: 1.5 }}>
-          <Typography variant="h6">Már a wifin van</Typography>
+          <Typography variant="h6">{t("search.title")}</Typography>
           <Button variant="outlined" size="large" disabled={busy} onClick={search}>
-            Keresés a hálózaton
+            {t("search.start")}
           </Button>
           {found?.map((f) => (
             <Button
@@ -206,12 +192,14 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
               disabled={busy}
               onClick={() => run(() => add(f))}
             >
-              {known(f) ? `${known(f)?.name} (${f.host}) újracsatlakoztatása` : `${f.host} hozzáadása`}
+              {known(f)
+                ? t("search.again", { name: known(f)?.name ?? "", host: f.host })
+                : t("search.add", { host: f.host })}
             </Button>
           ))}
           {found && !found.length && (
             <Typography variant="body2" color="text.secondary">
-              Nem találtam klímát ezen a wifin.
+              {t("search.none")}
             </Typography>
           )}
         </CardContent>

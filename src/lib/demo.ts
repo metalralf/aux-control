@@ -2,7 +2,7 @@
 import type { Unit } from "./ac";
 import type { AcState } from "./state";
 
-export const DEMO: Unit = { mac: "demo", name: "Próbaklíma", host: null, kind: "demo" };
+export const DEMO: Unit = { mac: "demo", name: "Demo", host: null, kind: "demo" };
 
 let state: AcState = {
   power: true,

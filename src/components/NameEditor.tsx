@@ -1,5 +1,6 @@
 import { Box, Button, TextField } from "@mui/material";
 import { useState } from "preact/hooks";
+import { explain, t } from "../i18n";
 import type { Unit } from "../lib/ac";
 import { renameUnit } from "../store";
 
@@ -8,7 +9,7 @@ export function NameEditor({ unit, onDone }: { unit: Unit; onDone: () => void })
 
   function save() {
     const name = draft.trim();
-    if (name && name !== unit.name) renameUnit(unit.mac, name).catch((err: Error) => alert(err.message));
+    if (name && name !== unit.name) renameUnit(unit.mac, name).catch((err: Error) => alert(explain(err)));
     onDone();
   }
 
@@ -26,12 +27,12 @@ export function NameEditor({ unit, onDone }: { unit: Unit; onDone: () => void })
         fullWidth
         autoFocus
         value={draft}
-        placeholder="Pl. Konyha"
-        slotProps={{ htmlInput: { "aria-label": "A klíma neve", maxLength: 40, enterKeyHint: "done" } }}
+        placeholder={t("name.example")}
+        slotProps={{ htmlInput: { "aria-label": t("name.label"), maxLength: 40, enterKeyHint: "done" } }}
         onFocus={(e: unknown) => (e as { target: HTMLInputElement }).target.select()}
         onChange={(e: unknown) => setDraft((e as { target: { value: string } }).target.value)}
       />
-      <Button type="submit">Kész</Button>
+      <Button type="submit">{t("done")}</Button>
     </Box>
   );
 }

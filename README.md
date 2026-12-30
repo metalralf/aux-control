@@ -1,67 +1,79 @@
-# aux-control
+# AUX Control
 
-Mobil app AUX klímához, felhő, szerver és gyári app nélkül. A telefon közvetlenül, a helyi hálózaton beszél a klímával.
+Control AUX air conditioners from your phone over the local network, without the cloud, a QR code or the vendor app.
 
-**Állapot:** egy valódi AUX klímával működik, Androidon és az a-Shell miniben iPhone-on is. A natív iOS-build nincs kipróbálva.
+<img src="docs/app.png" alt="The app with the demo unit: temperature, mode, fan, louver and extras" width="280" align="right">
 
-Képes útmutató: `docs/index.html` (töltsd le, és nyisd meg böngészőben).
+AUX makes air conditioners under its own name and for other brands. Their Wi-Fi module normally wants AC Freedom or AUX Home and a cloud account. This app talks to the unit directly instead:
 
-## Telepítés
+- **Pairs** a unit with your home Wi-Fi (Android), by the network the unit opens after a Wi-Fi reset
+- **Controls** power, temperature, mode, fan, louvers, sleep, display, health, eco, anti-mold and self-clean, and shows the real state of the unit
+- **Several units**, each with its own name, and a share code that hands them over to another phone
+- **Demo unit and tour**, so you can try it without an air conditioner
+- **English and Hungarian**
 
-- **Android:** minden `main` push után új APK készül a Releases oldalra.
-- **iPhone, szerver nélkül:** a `klima.py` az a-Shell mini appban, lásd lent.
-- **iPhone, szerverrel:** a webes változat, lásd lent.
-- **iPhone, natívan:** Actions → iOS → Run workflow. Az elkészült, aláíratlan IPA Sideloadlyval vagy AltStore-ral telepíthető.
+It works with a real unit on Android and on an iPhone. The native iOS build and the server have not been tried with a real one. This project is not affiliated with AUX.
 
-## iPhone szerver nélkül (a-Shell mini)
+Illustrated guide: [`docs/index.html`](docs/index.html), in Hungarian [`docs/hu.html`](docs/hu.html) (download it and open it in a browser).
 
-Egyetlen Python-fájl, amely a telefonon futtatja a felületet is, és közvetlenül beszél a klímával. Nem jár le, nem kell hozzá fejlesztői fiók.
+## Installation
 
-1. Telepítsd az App Store-ból az ingyenes **a-Shell mini** appot, és indítsd el egyszer.
-2. Az a-Shellben: `curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh`
-3. Indítás: `klima`. Frissíteni a 2. lépés parancsával lehet.
-4. Eszközök → illeszd be az Android appból másolt kódot. Engedd a helyi hálózatot.
+| Phone | How | Pairs new units |
+|---|---|---|
+| Android | APK from the [latest release](https://github.com/metalralf/aux-control/releases/latest) | yes |
+| iPhone | one command in the free a-Shell mini app | no, imports them with a code |
+| Any browser | server on the home network, with Docker | no, imports them with a code |
 
-A fájl a `bun run build && python3 iphone/build.py` után a `build/` mappába kerül.
+### iPhone, without a server
 
-## Webes változat (iPhone, laptop)
+A single Python file runs the page on the phone itself and talks to the units. It does not expire and needs no developer account.
 
-Az otthoni hálózaton futó szerver beszél a klímákkal, a böngésző pedig vele.
+1. Install **a-Shell mini** from the App Store and start it once.
+2. In a-Shell: `curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh`
+3. Start it with `klima`. The command of step 2 also updates it.
+4. Devices → paste the code copied from the Android app. Allow the local network.
+
+### Server, for any browser
 
 ```bash
 git clone https://github.com/metalralf/aux-control && cd aux-control
-echo 'AUX_PASSWORD=legalább-8-karakter' > .env
+echo 'AUX_PASSWORD=at-least-8-characters' > .env
 docker compose up -d --build
 ```
 
-1. Safariban nyisd meg: `http://<a szerver IP-je>:3100`.
-2. Megosztás → Főképernyőhöz adás.
-3. Az ikonról indítva lépj be, majd Eszközök → illeszd be az Android appból másolt kódot.
+Open `http://<address of the server>:3100`, log in, then Devices → paste the code copied from the Android app. On an iPhone, Share → Add to Home Screen makes an icon for it.
 
-Frissítés: `git pull && docker compose up -d --build`. Több hálózati kártyánál a `LAN_IP` mondja meg, melyik címen vannak a klímák, a `PORT` a portot állítja. A klímák kódja a szerveren marad. HTTP-n fut, ezért ne nyisd ki az internet felé: kívülről VPN-nel érd el.
+Update with `git pull && docker compose up -d --build`. With several network cards `LAN_IP` tells which address is on the network of the units; `PORT` changes the port. Passcodes stay on the server. It speaks plain HTTP, so do not open it to the internet: use a VPN from outside.
 
-## Párosítás
+## Pairing
 
-1. Reseteld a klíma wifijét (HEALTH 8-szor, vagy COOL/SOFT/TURBO és `+` 3 másodpercig).
-2. Az appban: Eszközök, majd az otthoni wifi neve és jelszava. A nevet Androidon a mező végén lévő wifi ikon kitölti, ehhez helyadat-engedély kell.
-3. Androidon az app maga csatlakozik az `AC-XXXX` hálózathoz, iPhone-on ezt a beállításokban kell megtenni.
+1. Reset the Wi-Fi of the unit: press HEALTH 8 times, or hold COOL, SOFT or TURBO together with `+` for 3 seconds.
+2. In the Android app: Devices, then the name and password of the home Wi-Fi. The icon in the field fills in the name, for which Android asks for location.
+3. Choose the `AC-XXXX` network in the window that opens.
 
-A párosítás tartósan az AUX Home európai felhőcímét írja a klímába, ezért az AC Freedom utána nem biztos, hogy működik vele. A klíma wifije nyílt: az otthoni wifi jelszava a küldés idejére titkosítatlanul megy át.
+Know before you start:
 
-## Fejlesztés
+- Pairing writes the European cloud address of AUX Home into the unit for good, so AC Freedom may not work with it afterwards.
+- The hotspot of the unit is open: the password of the home Wi-Fi goes over it unencrypted while it is being sent.
+- A command from the app may clear a timer set on the remote.
+
+## Development
+
+Capacitor, Preact, MUI, TypeScript and Bun. [`AGENTS.md`](AGENTS.md) describes the parts.
 
 ```bash
 bun install
-bun run check          # Biome, típusok, build, tesztek
-bun run test:mutation  # Stryker, pár perc
+bun run dev
+bun run check          # Biome, types, build, tests
+bun run test:mutation  # Stryker, a few minutes
 ```
 
-**Minőségkapu:** kiadás csak akkor készül, ha a Biome, a típusellenőrzés, a tesztek, a lefedettség és a mutációs teszt (legalább 80%) is átment. A SonarQube Community Build egy eldobható konténerben fut, fiók nélkül; az eredménye az Actions-futás összefoglalójában van. Saját gépen, Dockerrel: `bun run test:coverage && bun run sonar --keep`.
+**Add a language:** copy `src/i18n/en.json`, translate the values, and add it to `LANGUAGES` in `src/i18n/index.ts`. If it has its own word for a new unit, add that to `DEFAULT_NAMES` in `src/lib/names.ts` and `iphone/klima.py`. The tests tell what is missing.
 
-Capacitor-szinkronhoz Node 24 kell: `bun run sync`.
+**Quality gate:** a release is made only when Biome, the types, the tests, the coverage, SonarQube and the mutation test (at least 80%) all pass. SonarQube Community Build runs in a throwaway container without an account; its result is in the summary of the Actions run. On your own machine, with Docker: `bun run test:coverage && bun run sonar --keep`.
 
-A `debug.keystore` szándékosan van a repóban: így minden teszt-APK egymásra telepíthető. Éles kiadáshoz saját kulcs kell.
+`bun run sync` (Capacitor) needs Node 24. `bun run build && python3 iphone/build.py` puts the iPhone script into `build/`. The `debug.keystore` is in the repository on purpose, so that every test APK installs over the previous one; a store release needs its own key.
 
-## Források
+## Credits
 
-A protokoll a [maxmirazh33/aircore](https://github.com/maxmirazh33/aircore) (MIT, © 2026 Maxim Kolokolnikov, lásd `THIRD_PARTY.md`) és az [ElDavoo/auxfreedom](https://github.com/ElDavoo/auxfreedom) leírásán alapul.
+The protocol is based on [maxmirazh33/aircore](https://github.com/maxmirazh33/aircore) (MIT, © 2026 Maxim Kolokolnikov, see `THIRD_PARTY.md`) and on the notes of [ElDavoo/auxfreedom](https://github.com/ElDavoo/auxfreedom).

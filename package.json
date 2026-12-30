@@ -1,5 +1,6 @@
 {
   "name": "aux-control",
+  "description": "Control AUX air conditioners from your phone over the local network, without the cloud or the vendor app.",
   "private": true,
   "version": "0.1.0",
   "type": "module",

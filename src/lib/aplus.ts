@@ -1,6 +1,7 @@
 /** The local channel of a newer module, TCP 12416. */
 import { md5 } from "@noble/hashes/legacy.js";
 import { b64, concat, hex, le16, unb64, unhex } from "./bytes";
+import { AppError, message } from "./error";
 import {
   DATA,
   DETAILS,
@@ -62,13 +63,13 @@ class Link {
       if (this.buffer.length >= 4) {
         const size = this.buffer[2] | (this.buffer[3] << 8);
         if (this.buffer[0] !== 0xa5 || this.buffer[1] !== 0xa5 || size < 10 || size > 4096) {
-          throw new Error("A klíma ismeretlen választ küldött.");
+          throw new AppError("strange");
         }
         if (this.buffer.length >= size) {
           const message = unpack(this.buffer.subarray(0, size));
           this.buffer = this.buffer.slice(size);
           if (message) return message;
-          log("sérült üzenet, kihagyva");
+          log("damaged message, skipped");
           continue;
         }
       }
@@ -96,7 +97,7 @@ export async function askPasscode(lan: Lan, host: string): Promise<Uint8Array | 
       const end = Date.now() + WAIT;
       let m = await link.next(end);
       while (m) {
-        log(`válasz ${m.kind.toString(16)}, ${m.payload.length} bájt`);
+        log(`answer ${m.kind.toString(16)}, ${m.payload.length} bytes`);
         const code = m.kind === REPLY + PASSCODE ? framedPasscode(m.payload) : null;
         if (code) return code;
         m = await link.next(end);
@@ -152,7 +153,7 @@ export class Aplus {
       const session = new Aplus(link, key, a.counted);
       if (await session.ask(readFrame(SETTINGS), (d) => isAnswer(d, SETTINGS))) return session;
     } catch (err) {
-      log(`munkamenet nem nyílt: ${(err as Error).message}`);
+      log(`no session: ${message(err)}`);
     }
     await link.close();
     return null;
@@ -183,24 +184,24 @@ export class Aplus {
 /** Tries every known way to open a session with the passcode. */
 export async function findAccess(lan: Lan, host: string, mac: string, passcode: Uint8Array | null) {
   const ways: { secret: Uint8Array; counted: boolean; label: string }[] = [
-    { secret: FIXED_SECRET, counted: true, label: "gyári érték, számlálóval" },
+    { secret: FIXED_SECRET, counted: true, label: "firmware value, counted" },
   ];
   if (passcode) {
     const cut = passcode.slice(0, 10);
     ways.unshift(
-      { secret: passcode, counted: false, label: "saját kód" },
-      ...(passcode.length > 10 ? [{ secret: cut, counted: false, label: "saját kód, 10 jel" }] : []),
-      { secret: cut, counted: true, label: "saját kód, számlálóval" },
+      { secret: passcode, counted: false, label: "passcode" },
+      ...(passcode.length > 10 ? [{ secret: cut, counted: false, label: "passcode, 10 letters" }] : []),
+      { secret: cut, counted: true, label: "passcode, counted" },
     );
   }
   for (const { secret, counted, label } of ways) {
     for (const reversed of [false, true]) {
-      log(`próba: ${label}${reversed ? ", fordított MAC" : ""}`);
+      log(`trying: ${label}${reversed ? ", turned MAC" : ""}`);
       const access = { secret: hex(secret), counted, reversed };
       const session = await Aplus.open(lan, host, mac, access);
       if (session) {
         await session.close();
-        log("a klíma válaszol");
+        log("the unit answers");
         return access;
       }
     }

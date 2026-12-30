@@ -3,9 +3,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { dirname, join, normalize } from "node:path";
 import { discover, type Found, type Unit } from "../src/lib/ac";
 import { addFound, control, type Store } from "../src/lib/control";
+import { AppError, message } from "../src/lib/error";
 import type { Lan } from "../src/lib/lan";
 import { logText } from "../src/lib/log";
-import { firstFreeName, mergedName } from "../src/lib/names";
+import { DEFAULT_NAMES, firstFreeName, mergedName } from "../src/lib/names";
 import { fromShareCode } from "../src/lib/share";
 import { type AcState, FANS, MODES } from "../src/lib/state";
 
@@ -17,7 +18,7 @@ const FLAGS = ["power", "quiet", "turbo", "sleep", "light", "health", "eco", "mi
 /** Keeps only the settings the app knows, with values that make sense. */
 export function readChange(raw: unknown): Partial<AcState> | undefined {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object") throw new Error("Hibás kérés.");
+  if (typeof raw !== "object") throw new AppError("badRequest");
   const r = raw as Record<string, unknown>;
   const out: Partial<AcState> = {};
   for (const f of FLAGS) if (typeof r[f] === "boolean") out[f] = r[f];
@@ -30,7 +31,7 @@ export function readChange(raw: unknown): Partial<AcState> | undefined {
   }
   if ([0, 1, 2, 3, 4, 5, 7].includes(r.swingVert as number)) out.swingVert = r.swingVert as number;
   if ([0, 1].includes(r.swingHor as number)) out.swingHor = r.swingHor as number;
-  if (!Object.keys(out).length) throw new Error("Hibás kérés.");
+  if (!Object.keys(out).length) throw new AppError("badRequest");
   return out;
 }
 
@@ -55,8 +56,17 @@ export function createApp({ lan, password, file, dist }: Options) {
       else data.units.push(unit);
       save();
     },
-    freeName: () => firstFreeName(data.units.map((u) => u.name)),
+    freeName: () => freeName(),
   };
+
+  /** In the language of the browser that asks. */
+  function freeName(base?: unknown) {
+    const known = DEFAULT_NAMES.find((n) => n === base) ?? DEFAULT_NAMES[0];
+    return firstFreeName(
+      data.units.map((u) => u.name),
+      known,
+    );
+  }
 
   // A new password signs everybody out.
   const token = createHmac("sha256", data.secret).update(password).digest("hex");
@@ -106,8 +116,8 @@ export function createApp({ lan, password, file, dist }: Options) {
     },
     async add(b) {
       const f = found.find((x) => x.mac === b.mac);
-      if (!f) throw new Error("Előbb keresd meg a klímát a hálózaton.");
-      await queued(f.mac, () => addFound(lan, store, f));
+      if (!f) throw new AppError("searchFirst");
+      await queued(f.mac, () => addFound(lan, { ...store, freeName: () => freeName(b.name) }, f));
     },
     async import(b) {
       for (const u of fromShareCode(text(b.code))) {
@@ -119,7 +129,7 @@ export function createApp({ lan, password, file, dist }: Options) {
     rename(b) {
       const unit = data.units.find((u) => u.mac === b.mac);
       const name = text(b.name).trim().slice(0, 40);
-      if (!unit || !name) throw new Error("Hibás kérés.");
+      if (!unit || !name) throw new AppError("badRequest");
       unit.name = name;
       save();
     },
@@ -146,27 +156,27 @@ export function createApp({ lan, password, file, dist }: Options) {
     }
     // Together with the SameSite cookie this keeps other pages from sending commands.
     if (req.method !== "POST" || !req.headers.get("content-type")?.startsWith("application/json")) {
-      return json({ error: "Hibás kérés." }, 400);
+      return json({ error: "badRequest" }, 400);
     }
     const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") return json({ error: "Hibás kérés." }, 400);
+    if (!body || typeof body !== "object") return json({ error: "badRequest" }, 400);
     const name = path.slice(5);
     if (name === "login") {
       failures = failures.filter((t) => t > Date.now() - 60_000);
-      if (failures.length >= 10) return json({ error: "Túl sok próbálkozás. Várj egy percet." }, 429);
+      if (failures.length >= 10) return json({ error: "tooMany" }, 429);
       if (!same(text(body.password), password)) {
         failures.push(Date.now());
-        return json({ error: "Hibás jelszó." }, 401);
+        return json({ error: "wrongPassword" }, 401);
       }
       const cookie = `aux_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=34560000`;
       return json({ result: null }, 200, { "Set-Cookie": cookie });
     }
-    if (!signedIn(req)) return json({ error: "Jelentkezz be." }, 401);
-    if (!Object.hasOwn(actions, name)) return json({ error: "Nincs ilyen művelet." }, 404);
+    if (!signedIn(req)) return json({ error: "loginAgain" }, 401);
+    if (!Object.hasOwn(actions, name)) return json({ error: "noAction" }, 404);
     try {
       return json({ result: (await actions[name](body)) ?? null });
     } catch (err) {
-      return json({ error: err instanceof Error ? err.message : String(err) }, 422);
+      return json({ error: message(err) }, 422);
     }
   };
 }

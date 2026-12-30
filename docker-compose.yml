@@ -7,7 +7,7 @@ services:
     network_mode: host
     environment:
       PORT: ${PORT:-3100}
-      AUX_PASSWORD: ${AUX_PASSWORD:?Adj meg egy jelszót a .env fájlban}
+      AUX_PASSWORD: ${AUX_PASSWORD:?Set a password in the .env file}
       LAN_IP: ${LAN_IP:-}
     volumes:
       - aux-control-data:/data

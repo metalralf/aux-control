@@ -14,16 +14,10 @@ import {
 } from "@mui/icons-material";
 import { alpha, Box, IconButton, MenuItem, Select, Switch, ToggleButton, Typography } from "@mui/material";
 import type { ComponentChildren } from "preact";
-import type { AcState, Mode } from "../lib/state";
+import { num, t } from "../i18n";
+import type { AcState } from "../lib/state";
 import { MODE_COLORS } from "../theme";
 
-export const MODE_NAMES: Record<Mode, string> = {
-  cool: "Hűtés",
-  heat: "Fűtés",
-  dry: "Szárítás",
-  fan_only: "Ventilátor",
-  auto: "Auto",
-};
 const MODES = [
   ["cool", <AcUnit key="i" />],
   ["heat", <Whatshot key="i" />],
@@ -33,34 +27,24 @@ const MODES = [
 ] as const;
 
 type Change = Partial<AcState>;
-const FANS: Record<string, [string, Change]> = {
-  auto: ["Auto", { fanSpeed: "auto", quiet: false, turbo: false }],
-  quiet: ["Csendes", { fanSpeed: "auto", quiet: true, turbo: false }],
-  low: ["Alacsony", { fanSpeed: "low", quiet: false, turbo: false }],
-  medium: ["Közepes", { fanSpeed: "medium", quiet: false, turbo: false }],
-  high: ["Magas", { fanSpeed: "high", quiet: false, turbo: false }],
-  turbo: ["Turbo", { fanSpeed: "auto", quiet: false, turbo: true }],
-};
-const VERTICAL: [number, string][] = [
-  [0, "Fel-le mozog"],
-  [1, "Fent"],
-  [2, "Fent-közép"],
-  [3, "Közép"],
-  [4, "Lent-közép"],
-  [5, "Lent"],
-  [7, "Auto"],
-];
-const HORIZONTAL: [number, string][] = [
-  [0, "Oldalra mozog"],
-  [1, "Áll"],
-];
+const FANS = {
+  auto: { fanSpeed: "auto", quiet: false, turbo: false },
+  quiet: { fanSpeed: "auto", quiet: true, turbo: false },
+  low: { fanSpeed: "low", quiet: false, turbo: false },
+  medium: { fanSpeed: "medium", quiet: false, turbo: false },
+  high: { fanSpeed: "high", quiet: false, turbo: false },
+  turbo: { fanSpeed: "auto", quiet: false, turbo: true },
+} satisfies Record<string, Change>;
+type Fan = keyof typeof FANS;
+const VERTICAL = [0, 1, 2, 3, 4, 5, 7] as const;
+const HORIZONTAL = [0, 1] as const;
 const TOGGLES = [
-  ["sleep", "Alvó", <NightsStay key="i" fontSize="small" />],
-  ["light", "Kijelző", <Lightbulb key="i" fontSize="small" />],
-  ["health", "Egészség", <HealthAndSafety key="i" fontSize="small" />],
-  ["eco", "Eco", <EnergySavingsLeaf key="i" fontSize="small" />],
-  ["mildew", "Penészvéd", <Air key="i" fontSize="small" />],
-  ["clean", "Öntisztítás", <CleaningServices key="i" fontSize="small" />],
+  ["sleep", <NightsStay key="i" fontSize="small" />],
+  ["light", <Lightbulb key="i" fontSize="small" />],
+  ["health", <HealthAndSafety key="i" fontSize="small" />],
+  ["eco", <EnergySavingsLeaf key="i" fontSize="small" />],
+  ["mildew", <Air key="i" fontSize="small" />],
+  ["clean", <CleaningServices key="i" fontSize="small" />],
 ] as const;
 
 const picked = (e: unknown) => (e as { target: { value: unknown } }).target.value;
@@ -87,18 +71,18 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         data-tour="temperature"
         sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1 }}
       >
-        <IconButton aria-label="Hidegebb" disabled={degrees <= 16} onClick={() => step(-0.5)}>
+        <IconButton aria-label={t("controls.colder")} disabled={degrees <= 16} onClick={() => step(-0.5)}>
           <Remove />
         </IconButton>
         <Typography sx={{ fontSize: "2.6rem", fontWeight: 800, color: accent, fontVariantNumeric: "tabular-nums" }}>
-          {degrees.toLocaleString("hu")}°
+          {num(degrees)}°
         </Typography>
-        <IconButton aria-label="Melegebb" disabled={degrees >= 32} onClick={() => step(0.5)}>
+        <IconButton aria-label={t("controls.warmer")} disabled={degrees >= 32} onClick={() => step(0.5)}>
           <Add />
         </IconButton>
       </Box>
 
-      <Section label="Üzemmód" tour="mode">
+      <Section label={t("controls.mode")} tour="mode">
         <Box sx={{ display: "flex", gap: 0.5 }}>
           {MODES.map(([key, icon]) => (
             <ToggleButton
@@ -118,33 +102,33 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
               }}
             >
               {icon}
-              {MODE_NAMES[key]}
+              {t(`mode.${key}`)}
             </ToggleButton>
           ))}
         </Box>
       </Section>
 
-      <Section label="Ventilátor" tour="fan">
+      <Section label={t("controls.fan")} tour="fan">
         <Select
           fullWidth
           size="small"
           value={value.quiet ? "quiet" : value.turbo ? "turbo" : value.fanSpeed}
-          onChange={(e: unknown) => onChange(FANS[picked(e) as string][1])}
+          onChange={(e: unknown) => onChange(FANS[picked(e) as Fan])}
         >
-          {Object.entries(FANS).map(([key, [name]]) => (
+          {(Object.keys(FANS) as Fan[]).map((key) => (
             <MenuItem key={key} value={key}>
-              {name}
+              {t(`fan.${key}`)}
             </MenuItem>
           ))}
         </Select>
       </Section>
 
-      <Section label="Légterelő">
+      <Section label={t("controls.louver")}>
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 1 }}>
           {(
             [
-              ["swingVert", VERTICAL],
-              ["swingHor", HORIZONTAL],
+              ["swingVert", VERTICAL.map((code) => [code, t(`vertical.${code}`)] as const)],
+              ["swingHor", HORIZONTAL.map((code) => [code, t(`horizontal.${code}`)] as const)],
             ] as const
           ).map(([key, options]) => (
             <Select
@@ -164,7 +148,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
       </Section>
 
       <Box data-tour="extras" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 0.75 }}>
-        {TOGGLES.map(([key, name, icon]) => (
+        {TOGGLES.map(([key, icon]) => (
           <Box
             key={key}
             component="label"
@@ -181,7 +165,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
           >
             {icon}
             <Typography variant="body2" noWrap sx={{ flex: 1, fontWeight: 600, color: "text.primary" }}>
-              {name}
+              {t(`extra.${key}`)}
             </Typography>
             <Switch size="small" checked={value[key]} onChange={() => onChange({ [key]: !value[key] })} />
           </Box>

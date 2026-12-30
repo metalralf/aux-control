@@ -1,5 +1,6 @@
 /** Control with recovery, on top of a place that keeps the units: a phone or the server. */
 import { connect, discover, exchange, type Found, type Unit } from "./ac";
+import { AppError, message } from "./error";
 import type { Lan } from "./lan";
 import { log } from "./log";
 import type { AcState } from "./state";
@@ -12,18 +13,18 @@ export type Store = {
 
 export async function control(lan: Lan, store: Store, mac: string, change?: Partial<AcState>): Promise<AcState> {
   const unit = store.find(mac);
-  if (!unit) throw new Error("Ez a klíma már nincs a listában.");
+  if (!unit) throw new AppError("gone");
   try {
     return await exchange(lan, unit, change);
   } catch (err) {
-    log(`újrapróbálom: ${err instanceof Error ? err.message : err}`);
+    log(`trying again: ${message(err)}`);
   }
   // The router may have moved the unit to another address.
   const hit = (await discover(lan)).find((f) => f.mac === mac);
-  if (!hit) throw new Error("A klíma nem látszik a hálózaton.");
+  if (!hit) throw new AppError("notFound");
   // It may have been renamed or removed meanwhile.
   const current = store.find(mac);
-  if (!current) throw new Error("Ez a klíma már nincs a listában.");
+  if (!current) throw new AppError("gone");
   let next: Unit = { ...current, host: hit.host, kind: hit.kind, devtype: hit.devtype };
   await store.keep(next);
   if (next.kind === "aplus" && !next.access) next = await connect(lan, next, store.keep);
@@ -31,7 +32,7 @@ export async function control(lan: Lan, store: Store, mac: string, change?: Part
 }
 
 export async function addFound(lan: Lan, store: Store, f: Found, passcode?: string): Promise<void> {
-  if (f.locked) throw new Error("A klímát egy gyári app zárolta. Töröld onnan, és párosítsd itt.");
+  if (f.locked) throw new AppError("locked");
   const { locked: _, ...rest } = f;
   const unit = { name: store.freeName(), ...store.find(f.mac), ...rest, ...(passcode ? { passcode } : {}) };
   await connect(lan, unit, store.keep);

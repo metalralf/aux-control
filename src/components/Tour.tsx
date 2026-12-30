@@ -1,20 +1,15 @@
 import { Box, Button, Paper, Typography } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../i18n";
 
 /** Each step points at the element of the demo card with this data-tour value. */
-const STEPS = [
-  ["header", "Több klíma", "Minden klíma külön kártyát kap. A fejlécre koppintva nyílik és csukódik, egyszerre egy."],
-  ["power", "Be és ki", "Csukott kártyán is működik, nem kell hozzá kinyitni."],
-  ["temperature", "Hőfok", "Félfokonként állítható, 16 és 32 fok között."],
-  ["mode", "Üzemmód", "Ha kikapcsolt klímán választasz üzemmódot, be is kapcsol."],
-  ["fan", "Ventilátor", "A Csendes és a Turbo is itt van."],
-  ["extras", "Extrák", "Nem minden klíma ismeri mindet. Amelyiket nem, annál a kapcsoló visszaugrik."],
-] as const;
+const STEPS = ["header", "power", "temperature", "mode", "fan", "extras"] as const;
 
 export function Tour({ onEnd }: { onEnd: () => void }) {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<DOMRect | null>(null);
-  const [target, title, text] = STEPS[index];
+  const target = STEPS[index];
+  const title = t(`tour.${target}.title`);
 
   useEffect(() => {
     // The card opens with its state a moment later, so the element is looked for on every frame.
@@ -65,15 +60,15 @@ export function Tour({ onEnd }: { onEnd: () => void }) {
       >
         <Typography variant="h6">{title}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
-          {text}
+          {t(`tour.${target}.text`)}
         </Typography>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
             {index + 1}/{STEPS.length}
           </Typography>
-          {!last && <Button onClick={onEnd}>Kihagyom</Button>}
+          {!last && <Button onClick={onEnd}>{t("tour.skip")}</Button>}
           <Button variant="contained" onClick={() => (last ? onEnd() : setIndex(index + 1))}>
-            {last ? "Kész" : "Tovább"}
+            {last ? t("done") : t("tour.next")}
           </Button>
         </Box>
       </Paper>

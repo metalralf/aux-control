@@ -44,6 +44,6 @@ jobs:
       - name: Publish the APK and the iPhone script
         run: >
           gh release create "v0.1.$GITHUB_RUN_NUMBER" "aux-control-0.1.$GITHUB_RUN_NUMBER.apk"
-          build/klima.py --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android: az .apk fájl. iPhone: a klima.py fájl, az a-Shell mini appba. Útmutató: docs/index.html"
+          build/klima.py --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android: the .apk file. iPhone: run the install command from the README in the a-Shell mini app. English and Hungarian."
         env:
           GH_TOKEN: ${{ github.token }}

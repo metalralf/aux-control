@@ -15,9 +15,10 @@ import {
 } from "@mui/material";
 import { useState } from "preact/hooks";
 import { useUnit } from "../hooks";
+import { explain, num, t } from "../i18n";
 import type { Unit } from "../lib/ac";
 import { MODE_COLORS } from "../theme";
-import { DeviceControls, MODE_NAMES } from "./DeviceControls";
+import { DeviceControls } from "./DeviceControls";
 import { NameEditor } from "./NameEditor";
 
 /** `onToggle` is missing when this is the only unit: its card then stays open. */
@@ -56,7 +57,7 @@ export function DeviceCard({ unit, open, onToggle }: { unit: Unit; open: boolean
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mt: 0.5 }}>
                     <Chip
                       size="small"
-                      label={on ? `${MODE_NAMES[state.mode]} ${state.targetTemperature.toLocaleString("hu")}°` : "Ki"}
+                      label={on ? `${t(`mode.${state.mode}`)} ${num(state.targetTemperature)}°` : t("card.off")}
                       sx={{
                         height: 22,
                         fontWeight: 700,
@@ -65,9 +66,9 @@ export function DeviceCard({ unit, open, onToggle }: { unit: Unit; open: boolean
                       }}
                     />
                     <Typography variant="body2" color="text.secondary" noWrap>
-                      {state.currentTemperature === null
-                        ? "Szoba: --"
-                        : `Szoba: ${state.currentTemperature.toLocaleString("hu")}°`}
+                      {t("card.room", {
+                        value: state.currentTemperature === null ? "--" : `${num(state.currentTemperature)}°`,
+                      })}
                     </Typography>
                   </Box>
                 )}
@@ -84,13 +85,13 @@ export function DeviceCard({ unit, open, onToggle }: { unit: Unit; open: boolean
             </ButtonBase>
           )}
           {open && !editing && (
-            <IconButton aria-label={`${unit.name} átnevezése`} onClick={() => setEditing(true)}>
+            <IconButton aria-label={t("card.rename", { name: unit.name })} onClick={() => setEditing(true)}>
               <Edit />
             </IconButton>
           )}
           <IconButton
             data-tour="power"
-            aria-label={`${unit.name}: ${on ? "kikapcsolás" : "bekapcsolás"}`}
+            aria-label={t(on ? "card.turnOff" : "card.turnOn", { name: unit.name })}
             disabled={!state}
             onClick={() => send({ power: !on })}
             sx={{
@@ -106,8 +107,8 @@ export function DeviceCard({ unit, open, onToggle }: { unit: Unit; open: boolean
           </IconButton>
         </Box>
         {error && (
-          <Alert severity="error" sx={{ mt: 2 }} action={<Button onClick={retry}>Újra</Button>}>
-            {error}
+          <Alert severity="error" sx={{ mt: 2 }} action={<Button onClick={retry}>{t("retry")}</Button>}>
+            {explain(error)}
           </Alert>
         )}
         <Collapse in={open} unmountOnExit>

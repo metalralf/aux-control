@@ -207,7 +207,7 @@ describe("answers that do not fit", () => {
     "a bad network name is refused before the phone leaves its Wi-Fi",
     clocked(async (clock) => {
       const lan = fakeLan([new FakeUnit()], clock);
-      await expect(pair(lan, "", "x", () => {})).rejects.toThrow("Hibás wifi név");
+      await expect(pair(lan, "", "x", () => {})).rejects.toThrow("badWifi");
       expect(lan.calls).toEqual([]);
     }),
   );
@@ -226,7 +226,7 @@ describe("answers that do not fit", () => {
         const lan = fakeLan([saying(unhex(bad))], clock);
         expect(await Aplus.open(lan, "192.168.1.50", MAC, access)).toBeNull();
         expect(lan.open.size).toBe(0);
-        expect(logText().split("\n").at(-1)).toContain("ismeretlen választ");
+        expect(logText().split("\n").at(-1)).toContain("strange");
       }
     }),
   );
@@ -237,7 +237,7 @@ describe("answers that do not fit", () => {
       damaged[12] ^= 1;
       const lan = fakeLan([saying(damaged, pack(REPLY + DATA, 2, new Uint8Array(32)))], clock);
       expect(await Aplus.open(lan, "192.168.1.50", MAC, access)).toBeNull();
-      expect(logText()).toContain("sérült üzenet");
+      expect(logText()).toContain("damaged message");
     }),
   );
   test(
@@ -267,12 +267,12 @@ describe("answers that do not fit", () => {
 
 describe("names and share codes", () => {
   test("free names count up", () => {
-    expect(firstFreeName([])).toBe("Klíma");
-    expect(firstFreeName(["Klíma", "Klíma 2", "Konyha"])).toBe("Klíma 3");
+    expect(firstFreeName([], "AC")).toBe("AC");
+    expect(firstFreeName(["Klíma", "Klíma 2", "AC", "Kitchen"], "Klíma")).toBe("Klíma 3");
   });
   test("only the names the app gives are default ones", () => {
-    for (const given of ["Klíma", "Klíma 2", "Klíma 12"]) expect(mergedName(given, "Háló")).toBe("Háló");
-    for (const own of ["Nagy Klíma", "Klíma 2 fent", "Klíma fent"]) expect(mergedName(own, "Háló")).toBe(own);
+    for (const given of ["Klíma", "Klíma 2", "AC", "AC 12"]) expect(mergedName(given, "Bedroom")).toBe("Bedroom");
+    for (const own of ["Big AC", "AC 2 up", "Klíma up", "ACs"]) expect(mergedName(own, "Bedroom")).toBe(own);
   });
 
   const base = { mac: MAC, name: "Konyha", host: "192.168.1.50", kind: "aplus" };
@@ -289,8 +289,8 @@ describe("names and share codes", () => {
       { ...base, name: 5 },
       { ...base, mac: "aabbccddeexx" },
     ];
-    for (const u of [...bad, ...more]) expect(() => read(u)).toThrow("nem érvényes");
-    expect(() => fromShareCode(`AUX1:${b64(utf8('{"length":1}'))}`)).toThrow("nem érvényes");
+    for (const u of [...bad, ...more]) expect(() => read(u)).toThrow("badCode");
+    expect(() => fromShareCode(`AUX1:${b64(utf8('{"length":1}'))}`)).toThrow("badCode");
   });
   test("what makes no sense in a good unit is left out", () => {
     expect(read({ ...base, kind: "legacy", devtype: 20010 })).toEqual({ ...base, kind: "legacy", devtype: 20010 });

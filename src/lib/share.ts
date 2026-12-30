@@ -1,6 +1,7 @@
 /** Handing the units over to another phone as text. The text lets its holder control them. */
 import type { Unit } from "./ac";
 import { b64, unb64, utf8 } from "./bytes";
+import { AppError } from "./error";
 
 const MARK = "AUX1:";
 
@@ -36,6 +37,6 @@ export function fromShareCode(text: string): Unit[] {
     // Reported below, like a code without a unit.
   }
   const good = units.filter((u) => u !== null);
-  if (!good.length) throw new Error("Ez nem érvényes megosztási kód. Az egészet másold be.");
+  if (!good.length) throw new AppError("badCode");
   return good;
 }

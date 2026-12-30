@@ -1,5 +1,6 @@
 import { cbc } from "@noble/ciphers/aes.js";
 import { concat, le16, unhex, utf8 } from "./bytes";
+import { AppError } from "./error";
 
 /** Message types of the local channel; an answer carries REPLY + type. */
 export const REPLY = 0x1000;
@@ -70,7 +71,7 @@ const CLOUD = ["eu-smthome-api.aux-global.com", "eu-smthome-m2m.aux-global.com"]
 export function setupMessage(ssid: string, password: string, serial: number): Uint8Array {
   const name = utf8(ssid);
   const secret = utf8(password);
-  if (!name.length || name.length > 32 || secret.length > 64) throw new Error("Hibás wifi név vagy jelszó.");
+  if (!name.length || name.length > 32 || secret.length > 64) throw new AppError("badWifi");
   const parts = [name, secret, new Uint8Array(), ...CLOUD.map(utf8)].map(field);
   return pack(SETUP, serial, concat(...parts));
 }

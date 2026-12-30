@@ -1,6 +1,7 @@
 import { Box, Button, Typography } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
 import { api, isWeb } from "../backend";
+import { t } from "../i18n";
 import { logText, onLog } from "../lib/log";
 
 export function LogView() {
@@ -18,9 +19,9 @@ export function LogView() {
     try {
       if (isWeb) await api("copy").catch(() => navigator.clipboard.writeText(text));
       else await navigator.clipboard.writeText(text);
-      setCopied("Kimásolva");
+      setCopied(t("log.copied"));
     } catch {
-      setCopied("Jelöld ki kézzel");
+      setCopied(t("log.byHand"));
     }
     setTimeout(() => setCopied(""), 2000);
   }
@@ -28,19 +29,19 @@ export function LogView() {
   return (
     <Box>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-        <Typography variant="h5">Napló</Typography>
+        <Typography variant="h5">{t("tab.log")}</Typography>
         <Button onClick={copy} disabled={!text}>
-          {copied || "Másolás"}
+          {copied || t("log.copy")}
         </Button>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Jelszó és klímakód nem kerül bele, helyi IP-cím igen.
+        {t("log.intro")}
       </Typography>
       <Box
         component="pre"
         sx={{ m: 0, fontSize: "0.75rem", lineHeight: 1.6, whiteSpace: "pre-wrap", wordBreak: "break-word" }}
       >
-        {text || "Még nincs bejegyzés."}
+        {text || t("log.empty")}
       </Box>
     </Box>
   );

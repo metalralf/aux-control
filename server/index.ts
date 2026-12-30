@@ -4,7 +4,7 @@ import { lan } from "./lan";
 
 const password = process.env.AUX_PASSWORD ?? "";
 if (password.length < 8) {
-  console.error("Adj meg egy legalább 8 karakteres jelszót az AUX_PASSWORD változóban.");
+  console.error("Set AUX_PASSWORD to a password of at least 8 characters.");
   process.exit(1);
 }
 const server = Bun.serve({

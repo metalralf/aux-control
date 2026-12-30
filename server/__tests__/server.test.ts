@@ -32,10 +32,10 @@ test("nothing works without the password", async () => {
 test("takes over, renames and removes a unit, and never shows the passcode", async () => {
   const { cookie } = await call("login", { password: "correct horse" });
   await call("import", { code: toShareCode([unit]) }, cookie);
-  await call("rename", { mac: unit.mac, name: "Háló" }, cookie);
+  await call("rename", { mac: unit.mac, name: "Bedroom" }, cookie);
   await call("import", { code: toShareCode([{ ...unit, name: "Klíma 2" }]) }, cookie);
   const { result } = await call("units", {}, cookie);
-  expect(result).toEqual([{ mac: unit.mac, name: "Háló", host: unit.host, kind: "aplus" }]);
+  expect(result).toEqual([{ mac: unit.mac, name: "Bedroom", host: unit.host, kind: "aplus" }]);
   expect(JSON.parse(readFileSync(file, "utf8")).units[0].passcode).toBe("3031");
   expect(statSync(file).mode & 0o777).toBe(0o600);
   await call("import", { code: toShareCode([{ ...unit, name: "Konyha" }]) }, cookie);
@@ -108,7 +108,15 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
     expect((await ask("add", { mac: MAC })).status).toBe(422);
     expect((await ask("discover")).result).toHaveLength(1);
     expect((await ask("add", { mac: MAC })).status).toBe(200);
-    expect((await ask("units")).result[0].name).toBe("Klíma");
+    expect((await ask("units")).result[0].name).toBe("AC");
+    for (const [sent, given] of [
+      ["Klíma", "Klíma"],
+      ["<b>", "AC"],
+    ]) {
+      await ask("remove", { mac: MAC });
+      await ask("add", { mac: MAC, name: sent });
+      expect((await ask("units")).result[0].name).toBe(given);
+    }
     const before = unit.sessions;
     const [a, b] = await Promise.all([ask("control", { mac: MAC }), ask("control", { mac: MAC })]);
     expect(a.result.targetTemperature).toBe(24);
@@ -118,7 +126,7 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
     expect((await ask("control", { mac: MAC, change: { nothing: 1 } })).status).toBe(422);
     expect((await ask("nothing")).status).toBe(404);
     expect((await ask("rename", { mac: MAC, name: " " })).status).toBe(422);
-    expect((await ask("log")).result).toContain("a klíma válaszol");
+    expect((await ask("log")).result).toContain("the unit answers");
   } finally {
     clock.restore();
   }

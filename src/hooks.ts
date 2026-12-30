@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { api, isWeb } from "./backend";
 import { control } from "./lib/control";
 import { DEMO, demoExchange } from "./lib/demo";
+import { message } from "./lib/error";
 import { lan } from "./lib/lan";
 import { log } from "./lib/log";
 import type { AcState } from "./lib/state";
@@ -30,8 +31,8 @@ export function useUnit(mac: string) {
         if (alive.current && !waiting.current) setState(next);
         setError("");
       } catch (err) {
-        const why = err instanceof Error ? err.message : String(err);
-        log(`hiba: ${why}`);
+        const why = message(err);
+        log(`error: ${why}`);
         setError(why);
         // What was shown may not be what the unit does.
         if (change) setState(null);

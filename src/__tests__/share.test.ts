@@ -6,7 +6,7 @@ import { fromShareCode, toShareCode } from "../lib/share";
 
 const unit: Unit = {
   mac: "aabbccddeeff",
-  name: "Hálószoba ő",
+  name: "Bedroom ő",
   host: "192.168.1.50",
   kind: "aplus",
   passcode: "30313233",
@@ -24,9 +24,9 @@ test("does not mind a keyboard that changed the first letters", () => {
   expect(fromShareCode(toShareCode([unit]).replace("AUX1", "aux1"))).toEqual([unit]);
 });
 test("a given name comes along, a default one does not replace it", () => {
-  expect(mergedName("Konyha", "Klíma 2")).toBe("Konyha");
-  expect(mergedName("Konyha", "Háló")).toBe("Konyha");
-  expect(mergedName("Klíma 2", "Háló")).toBe("Háló");
+  expect(mergedName("Kitchen", "Klíma 2")).toBe("Kitchen");
+  expect(mergedName("Kitchen", "Bedroom")).toBe("Kitchen");
+  expect(mergedName("Klíma 2", "Bedroom")).toBe("Bedroom");
   expect(mergedName("Klíma 2")).toBe("Klíma 2");
 });
 test("refuses anything else", () => {

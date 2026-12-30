@@ -7,7 +7,7 @@ bin="$HOME/Documents/bin"
 mkdir -p "$bin"
 # A failed download leaves the installed one as it was.
 if curl -fsSL -o "$bin/klima.new" "$url" && mv "$bin/klima.new" "$bin/klima" && chmod +x "$bin/klima"; then
-  echo "Kész. Indítás: klima"
+  echo "Done. Start it with: klima"
 else
-  echo "Nem sikerült letölteni. Van internet?"
+  echo "Download failed. Are you online?"
 fi

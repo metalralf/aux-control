@@ -6,6 +6,7 @@
   },
   "mutate": [
     "src/lib/*.ts",
+    "src/i18n/index.ts",
     "!src/lib/{lan,demo,log}.ts"
   ],
   "ignorePatterns": [
@@ -16,8 +17,7 @@
     "public",
     "dist",
     "build",
-    "coverage",
-    "iphone"
+    "coverage"
   ],
   "timeoutMS": 4000,
   "reporters": [

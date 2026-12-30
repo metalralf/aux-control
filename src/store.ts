@@ -1,6 +1,7 @@
 import { Preferences } from "@capacitor/preferences";
 import { useEffect, useState } from "preact/hooks";
 import { api, isWeb } from "./backend";
+import { t } from "./i18n";
 import type { Unit } from "./lib/ac";
 import { DEMO } from "./lib/demo";
 import { firstFreeName, mergedName } from "./lib/names";
@@ -31,8 +32,12 @@ export async function loadUnits() {
 export const allUnits = () => units;
 export const findUnit = (mac: string) => units.find((u) => u.mac === mac);
 
-/** A name no other unit has: Klíma, Klíma 2 and so on. */
-export const freeName = () => firstFreeName(units.map((u) => u.name));
+/** A name no other unit has: AC, AC 2 and so on. */
+export const freeName = () =>
+  firstFreeName(
+    units.map((u) => u.name),
+    t("name.default"),
+  );
 
 export const keepUnit = (unit: Unit) =>
   save(findUnit(unit.mac) ? units.map((u) => (u.mac === unit.mac ? unit : u)) : [...units, unit]);

@@ -30,7 +30,7 @@ function memory(...start: Unit[]) {
       kept.push(u);
       units.set(u.mac, u);
     },
-    freeName: () => "Klíma",
+    freeName: () => "AC",
   };
   return { store, units, kept };
 }
@@ -59,7 +59,7 @@ describe("finding", () => {
   test("off the Wi-Fi it says so", async () => {
     const lan = fakeLan([], clock);
     lan.ip = undefined;
-    await expect(discover(lan)).rejects.toThrow("nincs wifin");
+    await expect(discover(lan)).rejects.toThrow("noWifi");
   });
   test("waits for the paired unit, or for any new one", async () => {
     const lan = fakeLan([new FakeUnit()], clock);
@@ -76,32 +76,32 @@ describe("pairing", () => {
   test("hands over the network and gets the passcode", async () => {
     const unit = new FakeUnit();
     const lan = fakeLan([unit], clock);
-    expect(await pair(lan, "Otthon", "titkos-jelszó", () => {})).toEqual({ mac: MAC, passcode: hex(CODE) });
-    expect(unit.joined).toEqual({ ssid: "Otthon", password: "titkos-jelszó" });
+    expect(await pair(lan, "Home", "secret-pässword", () => {})).toEqual({ mac: MAC, passcode: hex(CODE) });
+    expect(unit.joined).toEqual({ ssid: "Home", password: "secret-pässword" });
     expect(lan.calls).toEqual(["join AC-", "leave"]);
   });
   test("works with a unit that keeps its passcode, and where the user joined by hand", async () => {
     const lan = fakeLan([new FakeUnit({ setup: "no passcode" })], clock);
     lan.canJoin = false;
-    expect(await pair(lan, "Otthon", "x", () => {})).toEqual({ mac: MAC, passcode: undefined });
+    expect(await pair(lan, "Home", "x", () => {})).toEqual({ mac: MAC, passcode: undefined });
     expect(lan.calls).toEqual(["leave"]);
   });
   test("falls back to the older way when nothing answers", async () => {
     const old = new FakeLegacy();
     const steps: string[] = [];
-    expect(await pair(fakeLan([old], clock), "Otthon", "titok", (s) => steps.push(s))).toBeNull();
-    expect(old.setupPacket?.[0x84]).toBe(6);
+    expect(await pair(fakeLan([old], clock), "Home", "secret", (s) => steps.push(s))).toBeNull();
+    expect(old.setupPacket?.[0x84]).toBe(4);
     expect(steps).toHaveLength(3);
   });
   test("tells when the hotspot cannot be joined", async () => {
     const lan = fakeLan([], clock);
     lan.joins = false;
-    await expect(pair(lan, "Otthon", "x", () => {})).rejects.toThrow("AC-XXXX");
+    await expect(pair(lan, "Home", "x", () => {})).rejects.toThrow("apFailed");
   });
   test("writes no password or passcode to the log", async () => {
-    await pair(fakeLan([new FakeUnit()], clock), "Otthon", "titkos-jelszó", () => {});
-    expect(logText()).toContain("elfogadta, kód: van");
-    for (const secret of ["titkos-jelszó", hex(CODE), "0123456789AB"]) expect(logText()).not.toContain(secret);
+    await pair(fakeLan([new FakeUnit()], clock), "Home", "secret-pässword", () => {});
+    expect(logText()).toContain("accepted, passcode: yes");
+    for (const secret of ["secret-pässword", hex(CODE), "0123456789AB"]) expect(logText()).not.toContain(secret);
   });
 });
 
@@ -140,9 +140,9 @@ describe("getting access", () => {
     const { store, kept } = memory();
     const lan = fakeLan([new FakeUnit({ gives: "never" })], clock);
     const unit = known({ passcode: undefined, access: undefined });
-    await expect(connect(lan, unit, store.keep)).rejects.toThrow("nem enged vezérelni");
+    await expect(connect(lan, unit, store.keep)).rejects.toThrow("notAllowed");
     await expect(kept).toEqual([]);
-    await expect(connect(lan, known({ host: null }), store.keep)).rejects.toThrow("nem látszik");
+    await expect(connect(lan, known({ host: null }), store.keep)).rejects.toThrow("unseen");
   });
 });
 
@@ -168,14 +168,14 @@ describe("control", () => {
   });
   test("a write that is not confirmed is an error", async () => {
     const lan = fakeLan([new FakeUnit({ refusesWrites: true })], clock);
-    await expect(exchange(lan, known(), { power: false })).rejects.toThrow("nem igazolta vissza");
+    await expect(exchange(lan, known(), { power: false })).rejects.toThrow("notConfirmed");
   });
   test("needs an address and access", async () => {
     const lan = fakeLan([new FakeUnit()], clock);
-    await expect(exchange(lan, known({ host: null }))).rejects.toThrow("nem látszik");
-    await expect(exchange(lan, known({ access: undefined }))).rejects.toThrow("nincs összekötve");
+    await expect(exchange(lan, known({ host: null }))).rejects.toThrow("unseen");
+    await expect(exchange(lan, known({ access: undefined }))).rejects.toThrow("notConnected");
     await expect(exchange(lan, known({ access: { secret: "00", counted: false, reversed: false } }))).rejects.toThrow(
-      "nem válaszol",
+      "noAnswer",
     );
   });
   test("an older unit is read and written", async () => {
@@ -185,11 +185,11 @@ describe("control", () => {
     expect((await exchange(lan, old, { fanSpeed: "high" })).fanSpeed).toBe("high");
     expect(await connect(lan, old, async () => {})).toBe(old);
     unit.error = 0xffff;
-    await expect(exchange(lan, old)).rejects.toThrow("zárolta");
+    await expect(exchange(lan, old)).rejects.toThrow("locked");
     unit.error = 0xfff9;
     await expect(exchange(lan, old)).rejects.toThrow("fff9");
-    await expect(connect(fakeLan([], clock), old, async () => {})).rejects.toThrow("nem válaszol");
-    await expect(exchange(fakeLan([], clock), old)).rejects.toThrow("nem válaszol");
+    await expect(connect(fakeLan([], clock), old, async () => {})).rejects.toThrow("noAnswer");
+    await expect(exchange(fakeLan([], clock), old)).rejects.toThrow("noAnswer");
   });
 });
 
@@ -208,15 +208,15 @@ describe("control with recovery", () => {
   test("tells what is missing", async () => {
     const { store, units } = memory(known());
     const lan = fakeLan([], clock);
-    await expect(control(lan, store, "000000000000")).rejects.toThrow("nincs a listában");
-    await expect(control(lan, store, MAC)).rejects.toThrow("nem látszik a hálózaton");
+    await expect(control(lan, store, "000000000000")).rejects.toThrow("gone");
+    await expect(control(lan, store, MAC)).rejects.toThrow("notFound");
     const moved = fakeLan([new FakeUnit({ host: "192.168.1.77" })], clock);
     const udp = moved.udp;
     moved.udp = (o) => {
       units.delete(MAC);
       return udp(o);
     };
-    await expect(control(moved, store, MAC)).rejects.toThrow("nincs a listában");
+    await expect(control(moved, store, MAC)).rejects.toThrow("gone");
     expect(units.size).toBe(0);
   });
 });
@@ -227,7 +227,7 @@ describe("adding", () => {
     const lan = fakeLan([new FakeUnit()], clock);
     const fresh = memory();
     await addFound(lan, fresh.store, found);
-    expect(fresh.units.get(MAC)).toEqual(known({ name: "Klíma" }));
+    expect(fresh.units.get(MAC)).toEqual(known({ name: "AC" }));
     const old = memory(known({ host: "192.168.1.9" }));
     await addFound(lan, old.store, found, hex(CODE));
     expect(old.units.get(MAC)).toEqual(known());
@@ -237,6 +237,6 @@ describe("adding", () => {
     const old: Found = { ...found, kind: "legacy", devtype: 0x4e2a };
     await addFound(fakeLan([new FakeLegacy()], clock), store, old);
     await expect(units.get(MAC)?.kind).toBe("legacy");
-    await expect(addFound(fakeLan([], clock), store, { ...found, locked: true })).rejects.toThrow("zárolta");
+    await expect(addFound(fakeLan([], clock), store, { ...found, locked: true })).rejects.toThrow("locked");
   });
 });

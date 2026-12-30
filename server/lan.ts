@@ -3,6 +3,7 @@ import dgram from "node:dgram";
 import net from "node:net";
 import os from "node:os";
 import { b64, concat, unb64 } from "../src/lib/bytes";
+import { AppError } from "../src/lib/error";
 import type { Lan } from "../src/lib/lan";
 
 const VIRTUAL = /^(docker|br-|veth|virbr|tun|tap|wg|tailscale|zt|cni|flannel)/;
@@ -30,7 +31,7 @@ export const lan: Lan = {
     return {};
   },
   async joinAp() {
-    throw new Error("A szerver nem tud párosítani.");
+    throw new AppError("noAction");
   },
   async leaveAp() {},
 
@@ -80,7 +81,7 @@ export const lan: Lan = {
       const conn: Conn = { socket, data: new Uint8Array(), closed: false, wake: () => {} };
       const timer = setTimeout(() => {
         socket.destroy();
-        reject(new Error("A klíma nem érhető el."));
+        reject(new AppError("unreachable"));
       }, timeoutMs);
       socket.on("connect", () => {
         clearTimeout(timer);
@@ -106,7 +107,7 @@ export const lan: Lan = {
 
   async tcpWrite({ id, data }) {
     const conn = open.get(id);
-    if (!conn || conn.closed) throw new Error("A kapcsolat megszakadt.");
+    if (!conn || conn.closed) throw new AppError("noAnswer");
     conn.socket.write(unb64(data));
   },
 

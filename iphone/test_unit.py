@@ -128,7 +128,7 @@ class Control(unittest.TestCase):
                 self.addCleanup(patch.stop)
 
     def use(self, unit, net=HOME):
-        own = mock.Mock(return_value=net) if net else mock.Mock(side_effect=k.KlimaError("A telefon nincs wifin."))
+        own = mock.Mock(return_value=net) if net else mock.Mock(side_effect=k.KlimaError("noWifi"))
         for target, name, v in ((k.socket, "create_connection", unit.connect), (k, "udp", unit.udp), (k, "own_network", own)):
             patch = mock.patch.object(target, name, v)
             patch.start()
@@ -137,16 +137,16 @@ class Control(unittest.TestCase):
 
     def known(self, **more):
         access = {"secret": CODE.hex(), "counted": False, "reversed": False}
-        unit = {"mac": MAC, "name": "Konyha", "host": "192.168.1.50", "kind": "aplus", "passcode": CODE.hex()}
+        unit = {"mac": MAC, "name": "Kitchen", "host": "192.168.1.50", "kind": "aplus", "passcode": CODE.hex()}
         self.klima.keep({**unit, "access": access, **more})
 
     def test_finds_adds_and_controls_a_unit(self):
         self.use(Unit())
-        with self.assertRaisesRegex(k.KlimaError, "Előbb keresd"):
+        with self.assertRaisesRegex(k.KlimaError, "searchFirst"):
             self.klima.api("add", {"mac": MAC})
         self.assertEqual(self.klima.api("discover", {}), [{"mac": MAC, "host": "192.168.1.50", "kind": "aplus"}])
         self.klima.api("add", {"mac": MAC})
-        self.assertEqual(self.klima.api("units", {})[0]["name"], "Klíma")
+        self.assertEqual(self.klima.api("units", {})[0]["name"], "AC")
         self.assertEqual(self.klima.find(MAC)["passcode"], CODE.hex())
         state = self.klima.api("control", {"mac": MAC})
         self.assertEqual((state["mode"], state["targetTemperature"], state["currentTemperature"]), ("cool", 24, 25))
@@ -155,6 +155,10 @@ class Control(unittest.TestCase):
         self.assertNotIn(CODE.hex(), self.klima.api("log", {}))
         self.klima.api("remove", {"mac": MAC})
         self.assertEqual(self.klima.api("units", {}), [])
+        for sent, given in (("Klíma", "Klíma"), ("<b>", "AC"), (["AC"], "AC")):
+            self.klima.api("add", {"mac": MAC, "name": sent})
+            self.assertEqual(self.klima.api("units", {})[0]["name"], given)
+            self.klima.api("remove", {"mac": MAC})
         self.assertRaises(k.KlimaError, self.klima.api, "nothing", {})
 
     def test_every_way_in(self):
@@ -175,23 +179,23 @@ class Control(unittest.TestCase):
 
     def test_says_so_when_the_unit_lets_nobody_in(self):
         self.use(Unit(gives="never"))
-        with self.assertRaisesRegex(k.KlimaError, "nem adja ki"):
+        with self.assertRaisesRegex(k.KlimaError, "notAllowed"):
             self.klima.connect({"mac": MAC, "name": "x", "host": "192.168.1.50", "kind": "aplus"})
 
     def test_follows_a_unit_to_its_new_address(self):
         self.known(host="192.168.1.9")
         self.use(Unit(host="192.168.1.77"))
         self.assertFalse(self.klima.control(MAC, {"power": False})["power"])
-        self.assertEqual((self.klima.find(MAC)["host"], self.klima.find(MAC)["name"]), ("192.168.1.77", "Konyha"))
+        self.assertEqual((self.klima.find(MAC)["host"], self.klima.find(MAC)["name"]), ("192.168.1.77", "Kitchen"))
 
     def test_tells_what_is_missing(self):
-        with self.assertRaisesRegex(k.KlimaError, "nincs a listában"):
+        with self.assertRaisesRegex(k.KlimaError, "gone"):
             self.klima.control(MAC)
         self.known()
         for net, why in (
-            (HOME, "nem látszik a hálózaton"),
-            (ipaddress.ip_network("10.0.0.0/24"), "nem az otthoni wifin"),
-            (None, "nincs wifin"),
+            (HOME, "notFound"),
+            (ipaddress.ip_network("10.0.0.0/24"), "notHome"),
+            (None, "noWifi"),
         ):
             self.use(Unit(host="192.168.2.1"), net)
             with self.assertRaisesRegex(k.KlimaError, why):
@@ -203,13 +207,13 @@ class Control(unittest.TestCase):
         self.klima.api("add", {"mac": MAC})
         self.assertEqual(self.klima.find(MAC)["devtype"], 0x4E2A)
         self.assertEqual(self.klima.control(MAC, {"fanSpeed": "high"})["fanSpeed"], "high")
-        for error, why in ((0xFFFF, "zárolta"), (0xFFF9, "fff9")):
+        for error, why in ((0xFFFF, "locked"), (0xFFF9, "fff9")):
             unit.error = error
             with self.assertRaisesRegex(k.KlimaError, why):
                 self.klima.control(MAC)
         unit.locked = 1
         self.klima.api("discover", {})
-        with self.assertRaisesRegex(k.KlimaError, "zárolta"):
+        with self.assertRaisesRegex(k.KlimaError, "locked"):
             self.klima.api("add", {"mac": MAC})
 
 

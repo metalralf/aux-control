@@ -1,19 +1,17 @@
 import { Delete, Edit } from "@mui/icons-material";
 import { Box, Button, Card, CardContent, IconButton, Typography } from "@mui/material";
 import { useState } from "preact/hooks";
+import { explain, t } from "../i18n";
 import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
 import { keepUnit, removeUnit, useUnits } from "../store";
 import { NameEditor } from "./NameEditor";
 
-const where = (u: Unit) =>
-  u.kind === "demo" ? "Csak bemutató, nem valódi" : (u.host ?? "Még nem látszik a hálózaton");
+const where = (u: Unit) => (u.kind === "demo" ? t("list.demo") : (u.host ?? t("list.unseen")));
 
 function remove(u: Unit) {
-  const real =
-    `Törlöd az appból: ${u.name}?\n\nA mentett kódja is elveszik, ezért az újbóli hozzáadáshoz ` +
-    "resetelni és párosítani kellhet. A klíma a wifin marad.";
-  if (u.kind === "demo" || confirm(real)) removeUnit(u.mac).catch((err: Error) => alert(err.message));
+  if (u.kind === "demo" || confirm(t("list.remove", { name: u.name })))
+    removeUnit(u.mac).catch((err: Error) => alert(explain(err)));
 }
 
 function Row({ unit }: { unit: Unit }) {
@@ -29,10 +27,10 @@ function Row({ unit }: { unit: Unit }) {
           {where(unit)}
         </Typography>
       </Box>
-      <IconButton aria-label={`${unit.name} átnevezése`} onClick={() => setEditing(true)}>
+      <IconButton aria-label={t("card.rename", { name: unit.name })} onClick={() => setEditing(true)}>
         <Edit />
       </IconButton>
-      <IconButton aria-label={`${unit.name} törlése`} color="error" onClick={() => remove(unit)}>
+      <IconButton aria-label={t("card.remove", { name: unit.name })} color="error" onClick={() => remove(unit)}>
         <Delete />
       </IconButton>
     </Box>
@@ -46,23 +44,23 @@ export function UnitList({ onDemo }: { onDemo: () => void }) {
   return (
     <Card sx={{ mb: 2 }}>
       <CardContent sx={{ display: "grid", gap: 1.5 }}>
-        <Typography variant="h6">Hozzáadott klímák</Typography>
+        <Typography variant="h6">{t("list.title")}</Typography>
         {units.map((u) => (
           <Row key={u.mac} unit={u} />
         ))}
         {!units.length && (
           <Typography variant="body2" color="text.secondary">
-            Még nincs klíma hozzáadva.
+            {t("list.empty")}
           </Typography>
         )}
         <Button
           variant="outlined"
           onClick={async () => {
-            if (!demo) await keepUnit(DEMO);
+            if (!demo) await keepUnit({ ...DEMO, name: t("name.demo") });
             onDemo();
           }}
         >
-          {demo ? "Bemutató újra" : "Próbaklíma és bemutató"}
+          {demo ? t("list.tourAgain") : t("list.tour")}
         </Button>
       </CardContent>
     </Card>

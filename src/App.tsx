@@ -19,13 +19,16 @@ import { LoginView } from "./components/LoginView";
 import { LogView } from "./components/LogView";
 import { PairView } from "./components/PairView";
 import { Tour } from "./components/Tour";
+import { explain, t, useLang } from "./i18n";
 import { DEMO } from "./lib/demo";
+import { message } from "./lib/error";
 import { loadUnits, useUnits } from "./store";
 import { theme } from "./theme";
 
 const inset = (side: string) => `var(--safe-area-inset-${side}, env(safe-area-inset-${side}, 0px))`;
 
 export function App() {
+  useLang();
   const units = useUnits();
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState(0);
@@ -52,7 +55,7 @@ export function App() {
       await loadUnits();
       setReady(true);
     } catch (err) {
-      if (!(err instanceof LoggedOut)) setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof LoggedOut)) setError(message(err));
     }
   }
 
@@ -86,8 +89,8 @@ export function App() {
         }}
       >
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={load}>Újra</Button>}>
-            {error}
+          <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={load}>{t("retry")}</Button>}>
+            {explain(error)}
           </Alert>
         )}
         {tab === 0 &&
@@ -102,9 +105,9 @@ export function App() {
         {tab === 0 && ready && !units.length && (
           <Box sx={{ textAlign: "center", pt: 12, display: "grid", gap: 2, justifyItems: "center" }}>
             <AcUnit sx={{ fontSize: 56, color: "primary.main" }} />
-            <Typography variant="h5">Még nincs klíma</Typography>
+            <Typography variant="h5">{t("empty.title")}</Typography>
             <Button variant="contained" size="large" onClick={() => setTab(1)}>
-              Klíma hozzáadása
+              {t("empty.add")}
             </Button>
           </Box>
         )}
@@ -140,9 +143,9 @@ export function App() {
           showLabels
           sx={{ maxWidth: 720, mx: "auto", bgcolor: "transparent", height: 64 }}
         >
-          <BottomNavigationAction label="Klímák" icon={<AcUnit />} />
-          <BottomNavigationAction label="Eszközök" icon={<WifiFind />} />
-          <BottomNavigationAction label="Napló" icon={<Terminal />} />
+          <BottomNavigationAction label={t("tab.units")} icon={<AcUnit />} />
+          <BottomNavigationAction label={t("tab.devices")} icon={<WifiFind />} />
+          <BottomNavigationAction label={t("tab.log")} icon={<Terminal />} />
         </BottomNavigation>
       </Paper>
       {tour && tab === 0 && <Tour onEnd={() => setTour(false)} />}
