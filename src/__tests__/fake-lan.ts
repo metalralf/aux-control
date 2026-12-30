@@ -59,6 +59,8 @@ type Options = {
   gives?: "framed" | "late" | "plain" | "never";
   repeatsSerial?: boolean;
   hears?: "broadcast" | "direct";
+  /** How many datagrams get lost on the way first. */
+  loses?: number;
   setup?: "answers" | "no passcode" | "silent";
   /** How many requests go unanswered first. */
   busy?: number;
@@ -83,6 +85,7 @@ export class FakeUnit {
       gives: "framed",
       repeatsSerial: true,
       hears: "broadcast",
+      loses: 0,
       setup: "answers",
       busy: 0,
       refusesWrites: false,
@@ -243,6 +246,7 @@ export function fakeLan(units: FakeUnit[], clock: { pass(ms: number): void }) {
       const replies = units.flatMap((u) => {
         const direct = hosts.includes(u.o.host);
         const heard = direct || (hosts.includes("255.255.255.255") && u.o.hears === "broadcast");
+        if (heard && u.o.loses-- > 0) return [];
         return heard ? u.datagram(port, unb64(data)).map((d) => ({ host: u.o.host, data: b64(d) })) : [];
       });
       if (!first || !replies.length) clock.pass(timeoutMs);

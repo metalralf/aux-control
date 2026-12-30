@@ -58,7 +58,8 @@ export async function discover(lan: Lan): Promise<Found[]> {
     }
   };
   await round(["255.255.255.255"]);
-  if (!found.size) await round(neighbours(ip, prefix ?? 24));
+  // Wi-Fi loses some datagrams, most of all the first one to an address: hence the second round.
+  for (let turn = 0; turn < 2 && !found.size; turn++) await round(neighbours(ip, prefix ?? 24));
   log(`search: ${found.size} units (${[...found.values()].map((f) => `${f.host} ${f.kind}`).join(", ") || "-"})`);
   return [...found.values()];
 }

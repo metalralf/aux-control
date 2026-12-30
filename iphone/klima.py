@@ -539,7 +539,9 @@ def own_network() -> ipaddress.IPv4Network:
 
 def discover(net: ipaddress.IPv4Network) -> list[Json]:
     found: dict[str, Json] = {}
-    for hosts in ([str(net.broadcast_address)], [str(h) for h in net.hosts()]):
+    each = [str(h) for h in net.hosts()]
+    # Wi-Fi loses some datagrams, most of all the first one to an address: hence the second round.
+    for hosts in ([str(net.broadcast_address)], each, each):
         for host, data in udp(hosts, 12414, pack(HELLO, 1), 2):
             m = unpack(data)
             if m and m[0] == REPLY + HELLO and len(m[2]) >= 14 and m[2][7] == 6:

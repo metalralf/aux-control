@@ -5,7 +5,7 @@ last=$(git describe --tags --abbrev=0 --match 'v0.1.*' 2>/dev/null || true)
 echo "## What changed"
 echo
 # Without an earlier release there is nothing to compare with: the latest few changes are shown.
-if [ -n "$last" ]; then range=("$last..HEAD"); else range=(-n 4 HEAD); fi
+if [ -n "$last" ]; then range=("$last..HEAD"); else range=(-n 5 HEAD); fi
 git log --reverse --format='### %s%n%n%b' "${range[@]}"
 cat <<EOF
 ## Install

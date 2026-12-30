@@ -182,6 +182,22 @@ class Control(unittest.TestCase):
         with self.assertRaisesRegex(k.KlimaError, "notAllowed"):
             self.klima.connect({"mac": MAC, "name": "x", "host": "192.168.1.50", "kind": "aplus"})
 
+    def test_asks_again_when_a_datagram_got_lost(self):
+        for lost, count in ((1, 1), (2, 0)):
+            unit, left = Unit(), [lost]
+            answers = unit.udp
+
+            def udp(hosts, port, *more, left=left, answers=answers):
+                got = answers(hosts, port, *more)
+                if got and left[0]:
+                    left[0] -= 1
+                    return []
+                return got
+
+            unit.udp = udp
+            self.use(unit)
+            self.assertEqual(len(self.klima.api("discover", {})), count)
+
     def test_follows_a_unit_to_its_new_address(self):
         self.known(host="192.168.1.9")
         self.use(Unit(host="192.168.1.77"))

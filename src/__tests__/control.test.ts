@@ -56,6 +56,11 @@ describe("finding", () => {
       locked: true,
     });
   });
+  test("asks again when a datagram got lost, but not for ever", async () => {
+    // Lost on the way: the newer and the older question of the first round, or of both.
+    expect(await discover(fakeLan([new FakeUnit({ hears: "direct", loses: 2 })], clock))).toHaveLength(1);
+    expect(await discover(fakeLan([new FakeUnit({ hears: "direct", loses: 4 })], clock))).toHaveLength(0);
+  });
   test("off the Wi-Fi it says so", async () => {
     const lan = fakeLan([], clock);
     lan.ip = undefined;
