@@ -105,7 +105,7 @@ let good = false;
 try {
   await start();
   const token = await prepare();
-  const scan = run(["bunx", "sonar"], { SONAR_HOST_URL: URL_, SONAR_TOKEN: token });
+  const scan = run(["node_modules/.bin/sonar-scanner-npm"], { SONAR_HOST_URL: URL_, SONAR_TOKEN: token });
   good = (await report()) && scan === 0;
 } finally {
   if (keep) console.log(`${URL_}  admin / ${password}\nStop it: docker rm -f ${NAME}`);
