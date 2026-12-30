@@ -1,9 +1,9 @@
-name: Android
+name: Android + iPhone release
 
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency:
@@ -38,9 +38,9 @@ jobs:
       - run: sh ./gradlew assembleDebug --no-daemon
         working-directory: android
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk "aux-control-0.1.$GITHUB_RUN_NUMBER.apk"
-      - name: Publish the APK
+      - name: Publish the APK and the iPhone script
         run: >
           gh release create "v0.1.$GITHUB_RUN_NUMBER" "aux-control-0.1.$GITHUB_RUN_NUMBER.apk"
-          build/klima.py --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android tesztverzió"
+          build/klima.py --target "$GITHUB_SHA" --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes "Android: az .apk fájl. iPhone: a klima.py fájl, az a-Shell mini appba. Útmutató: docs/index.html"
         env:
           GH_TOKEN: ${{ github.token }}

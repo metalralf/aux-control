@@ -4,6 +4,8 @@ Mobil app AUX klímához, felhő, szerver és gyári app nélkül. A telefon kö
 
 **Állapot:** egy valódi AUX klímával, Androidon működik. Az iPhone-verzió még nincs kipróbálva.
 
+Képes útmutató: `docs/index.html` (töltsd le, és nyisd meg böngészőben).
+
 ## Telepítés
 
 - **Android:** minden `main` push után új APK készül a Releases oldalra.

@@ -3,7 +3,7 @@ name: Web
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "android/**", "ios/**"]
+    paths-ignore: ["**.md", "docs/**", "iphone/**", "android/**", "ios/**"]
   workflow_dispatch:
 
 permissions:
