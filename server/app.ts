@@ -4,6 +4,7 @@ import { dirname, join, normalize } from "node:path";
 import { discover, type Found, type Unit } from "../src/lib/ac";
 import { addFound, control, type Store } from "../src/lib/control";
 import type { Lan } from "../src/lib/lan";
+import { logText } from "../src/lib/log";
 import { firstFreeName } from "../src/lib/names";
 import { fromShareCode } from "../src/lib/share";
 import { type AcState, FANS, MODES } from "../src/lib/state";
@@ -95,6 +96,7 @@ export function createApp({ lan, password, file, dist }: Options) {
   let found: Found[] = [];
   const text = (v: unknown) => (typeof v === "string" ? v : "");
   const actions: Record<string, (b: Record<string, unknown>) => unknown> = {
+    log: logText,
     // Never the passcode: whoever has it can control the unit without this server.
     units: () => data.units.map(({ mac, name, host, kind }) => ({ mac, name, host, kind })),
     control: (b) => run(text(b.mac), readChange(b.change)),

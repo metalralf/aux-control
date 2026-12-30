@@ -1,16 +1,28 @@
 import { Box, Button, Typography } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
+import { api, isWeb } from "../backend";
 import { logText, onLog } from "../lib/log";
 
 export function LogView() {
   const [text, setText] = useState(logText);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => onLog(() => setText(logText())), []);
+  const [copied, setCopied] = useState("");
+  useEffect(() => {
+    if (!isWeb) return onLog(() => setText(logText()));
+    const load = () => api<string>("log").then(setText, () => {});
+    load();
+    const timer = setInterval(load, 3000);
+    return () => clearInterval(timer);
+  }, []);
 
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      if (isWeb) await api("copy").catch(() => navigator.clipboard.writeText(text));
+      else await navigator.clipboard.writeText(text);
+      setCopied("Kimásolva");
+    } catch {
+      setCopied("Jelöld ki kézzel");
+    }
+    setTimeout(() => setCopied(""), 2000);
   }
 
   return (
@@ -18,7 +30,7 @@ export function LogView() {
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
         <Typography variant="h5">Napló</Typography>
         <Button onClick={copy} disabled={!text}>
-          {copied ? "Kimásolva" : "Másolás"}
+          {copied || "Másolás"}
         </Button>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

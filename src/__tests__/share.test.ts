@@ -19,6 +19,9 @@ test("survives the line breaks of a message", () => {
   const code = toShareCode([unit]);
   expect(fromShareCode(`Szia!\n${code.slice(0, 40)}\n${code.slice(40)}`)).toEqual([unit]);
 });
+test("does not mind a keyboard that changed the first letters", () => {
+  expect(fromShareCode(toShareCode([unit]).replace("AUX1", "aux1"))).toEqual([unit]);
+});
 test("refuses anything else", () => {
   for (const bad of ["", "AUX1:", "AUX1:e30=", "hello", `AUX1:${btoa('[{"mac":"x","name":"a","kind":"aplus"}]')}`]) {
     expect(() => fromShareCode(bad)).toThrow();

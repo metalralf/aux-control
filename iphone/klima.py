@@ -7,6 +7,7 @@ The protocol is a port of src/lib, itself based on github.com/maxmirazh33/aircor
 """
 
 import base64
+import collections
 import hashlib
 import hmac
 import http.server
@@ -34,6 +35,14 @@ WAIT = 3.0
 
 class KlimaError(Exception):
     pass
+
+
+LOG = collections.deque(maxlen=400)
+
+
+def log(text):
+    """For the log screen. Never pass a password or a passcode here."""
+    LOG.append(time.strftime("%H:%M:%S ") + text)
 
 
 # --- AES-128-CBC, so that nothing has to be installed -------------------------
@@ -410,9 +419,10 @@ def find_access(unit, passcode):
             access = {"secret": secret.hex(), "counted": counted, "reversed": reverse}
             try:
                 Session(unit, access).close()
+                log("a klíma válaszol")
                 return access
-            except (KlimaError, OSError):
-                continue
+            except (KlimaError, OSError) as err:
+                log(f"próba{', számlálóval' if counted else ''}{', fordított MAC' if reverse else ''}: {err}")
     return None
 
 
@@ -531,6 +541,7 @@ def discover(net):
             found.setdefault(f["mac"], f)
         if found:
             break
+    log(f"keresés: {len(found)} klíma ({', '.join(f['host'] + ' ' + f['kind'] for f in found.values()) or '-'})")
     return list(found.values())
 
 
@@ -562,7 +573,7 @@ def read_unit(u):
 
 
 def from_share_code(text):
-    code = re.search(r"AUX1:([A-Za-z0-9+/]+=*)", re.sub(r"\s+", "", text))
+    code = re.search(r"(?i:AUX1):([A-Za-z0-9+/]+=*)", re.sub(r"\s+", "", text))
     try:
         units = json.loads(base64.b64decode(code[1])) if code else []
     except ValueError:
@@ -621,6 +632,7 @@ class Klima:
         access = find_access(unit, code) if code else None
         if not access:
             new = ask_passcode(unit["host"])
+            log("kód kérése a klímától: " + ("megkaptuk" if new else "nem adta ki"))
             if new:
                 unit = {**unit, "passcode": new.hex()}
                 self.keep(unit)
@@ -672,6 +684,7 @@ class Klima:
                 return self.exchange(unit, change)
             except (KlimaError, OSError) as err:
                 first = err
+                log(f"újrapróbálom: {err}")
             # Only the home network is searched, never the one of a mobile provider.
             net = own_network()
             if unit["host"] and ipaddress.ip_address(unit["host"]) not in net:
@@ -685,6 +698,13 @@ class Klima:
 
     # What the page asks for; the same as the API of server/app.ts.
     def api(self, name, b):
+        if name == "log":
+            return "\n".join(LOG)
+        if name == "copy":
+            # The clipboard of the page does not work in a-Shell's web view.
+            if not in_ashell() or subprocess.run(["pbcopy"], input="\n".join(LOG).encode(), check=False).returncode:
+                raise KlimaError("Nem sikerült a vágólapra másolni.")
+            return None
         if name == "units":
             return [{k: u[k] for k in ("mac", "name", "host", "kind")} for u in self.data["units"]]
         if name == "control":
@@ -724,8 +744,13 @@ class Klima:
 # --- the page -----------------------------------------------------------------
 
 
-def make_handler(klima):
-    key = klima.data["key"]
+def version():
+    with open(__file__, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:16]
+
+
+def make_handler(klima, stop):
+    key, build = klima.data["key"], version()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -755,7 +780,7 @@ def make_handler(klima):
             if not self.own_host():
                 return self.reply(403)
             if path == "/health":
-                return self.reply(200, {"ok": True})
+                return self.reply(200, {"klima": build})
             if path.startswith("/k/"):
                 if not hmac.compare_digest(path[3:].encode(), key.encode()):
                     return self.reply(404)
@@ -776,13 +801,19 @@ def make_handler(klima):
             sent = re.search(r"(?:^|;\s*)klima=([\w-]+)", self.headers.get("Cookie") or "")
             if not sent or not hmac.compare_digest(sent[1].encode(), key.encode()):
                 return self.reply(401, {"error": "Írd be újra az a-Shellben: klima"})
+            if self.path == "/api/quit":
+                self.reply(200, {"result": None})
+                threading.Thread(target=stop, daemon=True).start()
+                return None
             try:
                 b = json.loads(body)
                 result = klima.api(self.path.removeprefix("/api/"), b if isinstance(b, dict) else {})
                 return self.reply(200, {"result": result})
             except KlimaError as err:
+                log(f"hiba: {err}")
                 return self.reply(422, {"error": str(err)})
             except (OSError, ValueError) as err:
+                log(f"hiba: {err}")
                 return self.reply(422, {"error": f"A klíma nem érhető el ({err})."})
 
     return Handler
@@ -796,35 +827,76 @@ class Server(http.server.ThreadingHTTPServer):
         pass  # the web view drops requests it no longer needs
 
 
+def ask_page(port, key, path="/health"):
+    """The answer of a page that already runs on this port, or None."""
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
+    if path != "/health":
+        request.data = b"{}"
+        request.headers = {"Content-type": "application/json", "Cookie": f"klima={key}"}
+    try:
+        with urllib.request.urlopen(request, timeout=2) as r:
+            return json.load(r)
+    except (OSError, ValueError):
+        return None
+
+
 class Page:
     """Serves the page, and listens again when iOS took the socket of the suspended app."""
 
     def __init__(self, klima, port=8731):
-        self.handler, self.port, self.server = make_handler(klima), port, None
+        self.klima, self.port, self.server = klima, port, None
+        self.guard, self.stopped = threading.Lock(), threading.Event()
+        self.handler = make_handler(klima, self.stop)
 
     def alive(self):
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
-                return r.status == 200
-        except OSError:
-            return False
+        return ask_page(self.port, self.klima.data["key"]) is not None
 
     def listen(self):
         self.server = Server(("127.0.0.1", self.port), self.handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def start(self):
+        """Takes the first free port: a-Shell itself may still hold the one of a run that was cut off."""
+        for port in [*range(self.port, self.port + 20), 0]:
+            self.port = port
+            try:
+                self.listen()
+                break
+            except OSError as err:
+                if port == 0:
+                    raise
+                log(f"a {port} port foglalt: {err}")
+        self.port = self.server.server_address[1]
+        self.klima.data["port"] = self.port
+        self.klima.save()
+        threading.Thread(target=self.watch, daemon=True).start()
+
     def watch(self):
         misses = 0
-        while True:
-            time.sleep(1.5)
+        while not self.stopped.wait(1.5):
             misses = 0 if self.alive() else misses + 1
             if misses >= 2:
-                try:
-                    self.server.socket.close()
-                    self.listen()
-                    misses = 0
-                except OSError:
-                    pass
+                with self.guard:
+                    if self.stopped.is_set():
+                        return
+                    try:
+                        self.server.socket.close()
+                        self.listen()
+                        misses = 0
+                        log("az oldal újraindult")
+                    except OSError as err:
+                        log(f"az oldal nem indult újra: {err}")
+
+    def stop(self):
+        """Gives the port back. In a-Shell nothing else does: a command is not a process there."""
+        self.stopped.set()
+        with self.guard:
+            if self.server:
+                server, self.server = self.server, None
+                # shutdown() would wait forever for a loop that iOS already ended.
+                threading.Thread(target=server.shutdown, daemon=True).start()
+                time.sleep(0.6)
+                server.server_close()
 
 
 def in_ashell():
@@ -850,22 +922,33 @@ def install():
 
 
 def open_page(klima):
-    page, url = Page(klima), None
-    url = f"http://127.0.0.1:{page.port}/k/{klima.data['key']}"
-    if page.alive():
-        return show(url)
-    page.listen()
-    threading.Thread(target=page.watch, daemon=True).start()
-    show(url)
-    print("Fut a klíma felülete. Újra megnyitás: Enter. Kilépés: q és Enter.", flush=True)
-    for line in sys.stdin:
-        if line.strip().lower() in ("q", "quit", "exit"):
-            break
+    key, port = klima.data["key"], klima.data.get("port", 8731)
+    running = ask_page(port, key)
+    if running and running.get("klima") == version():
+        return show(f"http://127.0.0.1:{port}/k/{key}")
+    if running:
+        # An older version still runs: it makes room for this one.
+        ask_page(port, key, "/api/quit")
+        time.sleep(1.2)
+    page = Page(klima)
+    try:
+        page.start()
+        url = f"http://127.0.0.1:{page.port}/k/{key}"
         show(url)
-    else:
-        # With nothing to read the page still needs its server.
-        while in_ashell():
-            time.sleep(60)
+        print("Fut a klíma felülete. Újra megnyitás: Enter. Kilépés: q és Enter.", flush=True)
+        for line in sys.stdin:
+            if page.stopped.is_set() or line.strip().lower() in ("q", "quit", "exit"):
+                break
+            show(url)
+        else:
+            # With nothing to read the page still needs its server.
+            while in_ashell() and not page.stopped.wait(60):
+                pass
+    except KeyboardInterrupt:
+        pass
+    finally:
+        page.stop()
+    print("Kilépett. Újraindítás: klima", flush=True)
 
 
 def main():

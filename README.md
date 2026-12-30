@@ -2,7 +2,7 @@
 
 Mobil app AUX klímához, felhő, szerver és gyári app nélkül. A telefon közvetlenül, a helyi hálózaton beszél a klímával.
 
-**Állapot:** egy valódi AUX klímával, Androidon működik. Az iPhone-verzió még nincs kipróbálva.
+**Állapot:** egy valódi AUX klímával működik, Androidon és az a-Shell miniben iPhone-on is. A natív iOS-build nincs kipróbálva.
 
 Képes útmutató: `docs/index.html` (töltsd le, és nyisd meg böngészőben).
 

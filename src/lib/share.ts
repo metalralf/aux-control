@@ -27,7 +27,7 @@ function readUnit(u: Partial<Unit> | null): Unit | null {
 
 /** The units in a pasted text; it may have other words or line breaks around the code. */
 export function fromShareCode(text: string): Unit[] {
-  const code = text.replace(/\s+/g, "").match(/AUX1:([A-Za-z0-9+/]+=*)/)?.[1];
+  const code = text.replace(/\s+/g, "").match(/AUX1:([A-Za-z0-9+/]+=*)/i)?.[1];
   let units: (Unit | null)[] = [];
   try {
     const list = JSON.parse(new TextDecoder().decode(unb64(code ?? "")));

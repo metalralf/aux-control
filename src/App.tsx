@@ -13,7 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "preact/hooks";
-import { isWeb, LoggedOut, onLoggedOut } from "./backend";
+import { LoggedOut, onLoggedOut } from "./backend";
 import { DeviceCard } from "./components/DeviceCard";
 import { LoginView } from "./components/LoginView";
 import { LogView } from "./components/LogView";
@@ -142,7 +142,7 @@ export function App() {
         >
           <BottomNavigationAction label="Klímák" icon={<AcUnit />} />
           <BottomNavigationAction label="Eszközök" icon={<WifiFind />} />
-          {!isWeb && <BottomNavigationAction label="Napló" icon={<Terminal />} />}
+          <BottomNavigationAction label="Napló" icon={<Terminal />} />
         </BottomNavigation>
       </Paper>
       {tour && tab === 0 && <Tour onEnd={() => setTour(false)} />}

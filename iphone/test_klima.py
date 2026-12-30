@@ -3,7 +3,6 @@ import os
 import socket
 import sys
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -66,21 +65,20 @@ class App(unittest.TestCase):
         self.klima.api("import", {"code": "Szia\n" + share([UNIT])})
         self.assertEqual(self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Háló", "host": "127.0.0.1", "kind": "aplus"}])
         self.assertEqual(k.Klima(self.klima.path).find(UNIT["mac"])["passcode"], "3031")
+        self.assertEqual(k.from_share_code(share([UNIT]).replace("AUX1", "aux1"))[0]["mac"], UNIT["mac"])
         for bad in ("", "AUX1:", "AUX1:e30=", share([{"mac": "x"}])):
             self.assertRaises(k.KlimaError, k.from_share_code, bad)
 
     def test_page_needs_the_key_and_comes_back(self):
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
-        page = k.Page(self.klima, port)
-        page.listen()
-        base = f"http://127.0.0.1:{port}"
+        page = k.Page(self.klima, free_port())
+        page.start()
+        self.addCleanup(page.stop)
 
         def post(cookie="", host=None):
             headers = {"Content-Type": "application/json", "Cookie": cookie, **({"Host": host} if host else {})}
+            url = f"http://127.0.0.1:{page.port}/api/units"
             try:
-                with urllib.request.urlopen(urllib.request.Request(base + "/api/units", b"{}", headers)) as r:
+                with urllib.request.urlopen(urllib.request.Request(url, b"{}", headers)) as r:
                     return r.status, json.load(r)
             except urllib.error.HTTPError as err:
                 with err:
@@ -90,7 +88,6 @@ class App(unittest.TestCase):
         self.assertEqual(post()[0], 401)
         self.assertEqual(post(good, "evil.example")[0], 400)
         self.assertEqual(post(good), (200, {"result": []}))
-        threading.Thread(target=page.watch, daemon=True).start()
         page.server.shutdown()
         page.server.server_close()
         self.assertFalse(page.alive())
@@ -99,6 +96,43 @@ class App(unittest.TestCase):
             if page.alive():
                 break
         self.assertEqual(post(good), (200, {"result": []}))
+
+    def test_quitting_gives_the_port_back(self):
+        port = free_port()
+        for _ in range(3):  # in one process, as in a-Shell
+            page = k.Page(self.klima, port)
+            page.start()
+            self.assertEqual(page.port, port)
+            self.assertTrue(page.alive())
+            page.stop()
+            self.assertFalse(page.alive())
+
+    def test_a_port_left_taken_is_stepped_over(self):
+        with socket.socket() as left:
+            left.bind(("127.0.0.1", 0))
+            left.listen()
+            page = k.Page(self.klima, left.getsockname()[1])
+            page.start()
+            self.addCleanup(page.stop)
+            self.assertNotEqual(page.port, left.getsockname()[1])
+            self.assertTrue(page.alive())
+            self.assertEqual(k.Klima(self.klima.path).data["port"], page.port)
+
+    def test_a_running_page_leaves_when_asked_with_the_key(self):
+        page = k.Page(self.klima, free_port())
+        page.start()
+        self.assertIsNone(k.ask_page(page.port, "wrong", "/api/quit"))
+        self.assertTrue(page.alive())
+        k.ask_page(page.port, self.klima.data["key"], "/api/quit")
+        self.assertTrue(page.stopped.wait(3))
+        k.time.sleep(1)
+        self.assertFalse(page.alive())
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 if __name__ == "__main__":
