@@ -128,6 +128,18 @@ adb shell am start -W -n "$app/.MainActivity"
 tap "^AC: turn on" 60
 unit_is '"power":true'
 picture restarted
+# The change of the signing key: the update keeps the unit, and the old public key is out from then on.
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Only for this test" -keyout - -out - 2> /dev/null > test-key.pem
+bash scripts/sign.sh "$apk" rotated.apk < test-key.pem
+adb install -r rotated.apk
+adb shell am start -W -n "$app/.MainActivity"
+tap "^AC: turn off" 60
+unit_is '"power":false'
+if adb install -r "$apk"; then fail "an APK with the old public key was accepted"; fi
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=A forger" -keyout - -out - 2> /dev/null > test-key.pem
+bash scripts/sign.sh "$apk" forged.apk < test-key.pem
+if adb install -r forged.apk; then fail "an APK of a forger with the old public key was accepted"; fi
+picture updated
 if adb logcat -d | grep -q "FATAL EXCEPTION.*$app"; then fail "the app crashed"; fi
 if adb logcat -d | grep -E "0123456789AB|303132333435"; then fail "the passcode is in the system log"; fi
 echo "The APK works."

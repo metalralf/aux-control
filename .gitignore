@@ -19,3 +19,8 @@ android-screens
 emulator.log
 release
 notes.md
+*.pem
+rotated.apk
+forged.apk
+signed.apk
+certificate.txt

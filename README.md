@@ -77,7 +77,7 @@ bun run test:mutation  # Stryker, a few minutes
 
 **Add a language:** copy `src/i18n/en.json`, translate the values, and add it to `LANGUAGES` in `src/i18n/index.ts`. If it has its own word for a new unit, add that to `DEFAULT_NAMES` in `src/lib/names.ts` and `iphone/klima.py`. The tests tell what is missing.
 
-**Quality gate:** a release is made only when all of these pass, and it holds the very files that were tested.
+**Quality gate:** a release is made only when all of these pass, and it holds the very files that were tested; only the signature of the APK is made afterwards.
 
 - Lint and strict types for TypeScript (Biome) and Python (ruff, mypy)
 - Unit tests with coverage, with random input too, and a mutation test (Stryker)
@@ -87,7 +87,9 @@ bun run test:mutation  # Stryker, a few minutes
 
 Every release has checksums and a signed proof of where it was built: `gh attestation verify <file> --repo metalralf/aux-control`.
 
-`bun run sync` (Capacitor) needs Node 24. `bun run build && python3 iphone/build.py` puts the iPhone script into `build/`. The `debug.keystore` is in the repository on purpose, so that every test APK installs over the previous one; a store release needs its own key.
+`bun run sync` (Capacitor) needs Node 24. `bun run build && python3 iphone/build.py` puts the iPhone script into `build/`.
+
+**Signing:** the release signs the APK with the key in the `ANDROID_KEY` secret of the repository: a private key and its certificate as PEM text. A fork makes its own with `openssl req -x509 -newkey rsa:4096 -nodes -days 10950 -subj "/CN=My name" -keyout - -out -`. Keep a copy: without it no update installs over the app. `debug.keystore` signed the first releases and is public; `scripts/sign.sh` uses it only to let those update. On Android 8 the public key still counts, so there install only from the releases here.
 
 ## Credits
 

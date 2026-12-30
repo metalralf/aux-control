@@ -37,6 +37,13 @@ jobs:
         with:
           name: release
           path: release
+      - name: Sign with the secret key
+        run: |
+          apk=$(ls release/*.apk)
+          printf '%s\n' "$ANDROID_KEY" | bash scripts/sign.sh "$apk" signed.apk | tee certificate.txt
+          mv signed.apk "$apk"
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
       - name: Checksums
         run: sha256sum -- * > SHA256SUMS
         working-directory: release

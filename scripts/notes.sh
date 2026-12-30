@@ -15,11 +15,13 @@ cat <<EOF
 
 ## Check the files
 
-The same files were tested before the release: the APK on an Android emulator and \`klima.py\` in a browser, both with a simulated unit.
+The same files were tested before the release (the APK gets its final signature after that): the APK on an Android emulator and \`klima.py\` in a browser, both with a simulated unit.
 
 \`\`\`
 $(cat release/SHA256SUMS)
 \`\`\`
+
+The certificate that signs the APK, as SHA-256: \`$(tail -1 certificate.txt)\`
 
 Proof that they were built from this repository: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`
 
