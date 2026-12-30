@@ -22,8 +22,6 @@ Egyetlen Python-fájl, amely a telefonon futtatja a felületet is, és közvetle
 3. Indítás: `klima`. Frissíteni a 2. lépés parancsával lehet.
 4. Eszközök → illeszd be az Android appból másolt kódot. Engedd a helyi hálózatot.
 
-Parancsok a Parancsok (Shortcuts) apphoz: `klima be`, `klima ki`, `klima valt`, `klima hutes 23`, `klima futes 22 Nappali`, `klima allapot`.
-
 A fájl a `bun run build && python3 iphone/build.py` után a `build/` mappába kerül.
 
 ## Webes változat (iPhone, laptop)

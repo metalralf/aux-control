@@ -61,34 +61,13 @@ class App(unittest.TestCase):
         self.klima = k.Klima(os.path.join(self.dir.name, "k.json"))
 
     def test_share_code_and_names(self):
-        k.command(self.klima, ["kod", share([UNIT])])
+        self.klima.api("import", {"code": share([UNIT])})
         self.klima.api("rename", {"mac": UNIT["mac"], "name": "Háló"})
         self.klima.api("import", {"code": "Szia\n" + share([UNIT])})
         self.assertEqual(self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Háló", "host": "127.0.0.1", "kind": "aplus"}])
         self.assertEqual(k.Klima(self.klima.path).find(UNIT["mac"])["passcode"], "3031")
         for bad in ("", "AUX1:", "AUX1:e30=", share([{"mac": "x"}])):
             self.assertRaises(k.KlimaError, k.from_share_code, bad)
-
-    def test_commands(self):
-        self.klima.keep(UNIT)
-        seen = []
-        state = k.parse(SETTINGS, SENSOR)
-        self.klima.control = lambda mac, change: seen.append(change(state) if callable(change) else change) or state
-        for args in (["be"], ["ki", "nappali"], ["HŰTÉS", "23,5"], ["fok", "20", "Nappali"], ["valt"], ["állapot"]):
-            self.assertEqual(k.command(self.klima, args), "Nappali: hűtés 24°, szoba 25°")
-        self.assertEqual(
-            seen,
-            [
-                {"power": True},
-                {"power": False},
-                {"power": True, "mode": "cool", "targetTemperature": 23.5},
-                {"targetTemperature": 20},
-                {"power": False},
-                None,
-            ],
-        )
-        for bad in (["fok"], ["hutes", "99"], ["be", "konyha"], ["mi"]):
-            self.assertRaises(k.KlimaError, k.command, self.klima, bad)
 
     def test_page_needs_the_key_and_comes_back(self):
         with socket.socket() as s:

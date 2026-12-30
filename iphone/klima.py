@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
 """AUX klima iPhone-on, szerver nelkul, az a-Shell mini appban.
 
-    python klima.py          telepites, aztan a felulet
-    klima                    a felulet
-    klima be | ki | valt     ki- es bekapcsolas
-    klima hutes 23           hutes, futes, szaritas, ventilator, auto; a fok elhagyhato
-    klima fok 22.5
-    klima allapot
-    klima kod AUX1:...       az Android appbol masolt kod atvetele
-
-A parancs vegen allhat a klima neve; nev nelkul mindegyikre vonatkozik.
+    klima    megnyitja a feluletet
 
 The protocol is a port of src/lib, itself based on github.com/maxmirazh33/aircore (MIT).
 """
@@ -661,8 +653,6 @@ class Klima:
             data = settings()
             if not data:
                 raise KlimaError("A klíma nem küldte el az állapotát.")
-            if callable(change):
-                change = change(parse(data))
             if change:
                 if not ask(write_frame(data, change), lambda d: len(d) > 2 and d[0] == 0xBB and d[2] == 7):
                     raise KlimaError("A klíma nem igazolta vissza a parancsot.")
@@ -689,8 +679,6 @@ class Klima:
             hit = next((f for f in discover(net) if f["mac"] == mac), None)
             if not hit:
                 raise KlimaError("A klíma nem látszik a hálózaton. Az a-Shell elérheti a helyi hálózatot?") from first
-            if hit["host"] == unit["host"] and callable(change):
-                raise first if isinstance(first, KlimaError) else KlimaError("A klíma nem válaszol.")
             unit["host"] = hit["host"]
             self.keep(unit)
             return self.exchange(unit, change)
@@ -875,91 +863,15 @@ def open_page(klima):
             break
         show(url)
     else:
-        # Started from a Shortcut there may be nothing to read; the page still needs its server.
+        # With nothing to read the page still needs its server.
         while in_ashell():
             time.sleep(60)
 
 
-# --- commands, for Shortcuts and Siri -----------------------------------------
-
-COMMANDS = {"hutes": "cool", "futes": "heat", "szaritas": "dry", "ventilator": "fan_only", "auto": "auto"}
-MODE_NAMES = {"cool": "hűtés", "heat": "fűtés", "dry": "szárítás", "fan_only": "ventilátor", "auto": "auto"}
-
-
-def plain(text):
-    return text.lower().translate(str.maketrans("áéíóöőúüű", "aeiooouuu"))
-
-
-def number(text):
-    try:
-        t = float(text.replace(",", "."))
-    except ValueError:
-        return None
-    if not 16 <= t <= 32:
-        raise KlimaError("A hőfok 16 és 32 között lehet.")
-    return round(t * 2) / 2
-
-
-def describe(name, s):
-    room = "" if s["currentTemperature"] is None else f", szoba {s['currentTemperature']:g}°"
-    if not s["power"]:
-        return f"{name}: ki{room}"
-    return f"{name}: {MODE_NAMES[s['mode']]} {s['targetTemperature']:g}°{room}".replace(".", ",")
-
-
-def command(klima, args):
-    word, rest = plain(args[0]), args[1:]
-    if word == "kod":
-        units = from_share_code(" ".join(rest))
-        for u in units:
-            klima.keep(u)
-        return "Átvéve: " + ", ".join(u["name"] for u in units)
-    if word in COMMANDS or word == "fok":
-        degrees = number(rest[0]) if rest else None
-        if degrees is not None:
-            rest = rest[1:]
-        elif word == "fok":
-            raise KlimaError("Így add meg: klima fok 22.5")
-        change = {} if word == "fok" else {"power": True, "mode": COMMANDS[word]}
-        if degrees is not None:
-            change["targetTemperature"] = degrees
-    elif word in ("be", "ki", "valt", "allapot"):
-        change = {"be": {"power": True}, "ki": {"power": False}, "allapot": None}.get(word)
-        if word == "valt":
-            change = lambda s: {"power": not s["power"]}  # noqa: E731
-    else:
-        raise KlimaError("Ismeretlen parancs. Ezek vannak: be, ki, valt, hutes, futes, szaritas, ventilator, auto, fok, allapot, kod")
-    units = klima.data["units"]
-    if not units:
-        raise KlimaError("Még nincs klíma. Előbb: klima kod AUX1:...")
-    if rest:
-        wanted = plain(" ".join(rest))
-        units = [u for u in units if plain(u["name"]) == wanted]
-        if not units:
-            raise KlimaError("Nincs ilyen nevű klíma: " + " ".join(rest))
-    lines, failed = [], False
-    for u in list(units):
-        try:
-            lines.append(describe(u["name"], klima.control(u["mac"], change)))
-        except (KlimaError, OSError) as err:
-            failed = True
-            lines.append(f"{u['name']}: {err}")
-    if failed:
-        raise KlimaError("\n".join(lines))
-    return "\n".join(lines)
-
-
 def main():
     install()
-    klima = Klima()
-    if len(sys.argv) < 2:
-        return open_page(klima)
-    try:
-        print(command(klima, sys.argv[1:]))
-    except KlimaError as err:
-        print(err)
-        return 1
+    open_page(Klima())
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
