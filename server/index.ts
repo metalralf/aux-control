@@ -11,6 +11,9 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? 3100),
   // Reaching a unit whose session is not known yet takes a while.
   idleTimeout: 120,
+  // The largest request is a share code.
+  maxRequestBodySize: 100_000,
+  development: false,
   fetch: createApp({
     lan,
     password,

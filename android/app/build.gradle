@@ -32,8 +32,9 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // The same key as before, so that it installs over the earlier versions.
+            signingConfig signingConfigs.debug
+            minifyEnabled false
         }
     }
 }

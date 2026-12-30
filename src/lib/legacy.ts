@@ -1,6 +1,6 @@
 /** The older module: the classic Broadlink protocol, UDP 80. */
 import { cbc } from "@noble/ciphers/aes.js";
-import { b64, concat, hex, le16, unb64, unhex, utf8 } from "./bytes";
+import { b64, concat, hex, le16, u16le, unb64, unhex, utf8 } from "./bytes";
 import { AppError } from "./error";
 import type { Lan } from "./lan";
 
@@ -26,7 +26,7 @@ export function helloPacket(now = new Date()): Uint8Array {
 
 export function readHello(d: Uint8Array): { mac: string; devtype: number; locked: boolean } | null {
   if (d.length < 0x40) return null;
-  const devtype = d[0x34] | (d[0x35] << 8);
+  const devtype = u16le(d, 0x34);
   if (!AC_TYPES.includes(devtype)) return null;
   return { mac: hex(d.slice(0x3a, 0x40).reverse()), devtype, locked: d.length > 0x7f && d[0x7f] !== 0 };
 }
@@ -48,7 +48,7 @@ export function legacySetup(ssid: string, password: string): Uint8Array {
 export class Legacy {
   private key = KEY;
   private id: Uint8Array = new Uint8Array(4);
-  private count = crypto.getRandomValues(new Uint16Array(1))[0];
+  private count = u16le(crypto.getRandomValues(new Uint8Array(2)), 0);
 
   constructor(
     private lan: Lan,
@@ -75,10 +75,10 @@ export class Legacy {
       timeoutMs: 4000,
       first: true,
     });
-    if (!replies.length) return null;
-    const got = unb64(replies[0].data);
-    if (got.length < 0x38) return null;
-    const error = got[0x22] | (got[0x23] << 8);
+    const got = unb64(replies[0]?.data ?? "");
+    // The content is encrypted in whole blocks.
+    if (got.length < 0x38 || (got.length - 0x38) % 16) return null;
+    const error = u16le(got, 0x22);
     if (error === 0xffff) throw new AppError("locked");
     if (error) throw new AppError("unitError", error.toString(16));
     return cbc(this.key, IV, { disablePadding: true }).decrypt(got.slice(0x38));

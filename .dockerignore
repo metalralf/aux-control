@@ -6,3 +6,9 @@ android
 ios
 .git
 .env
+playwright-report
+test-results
+reports
+coverage
+docs
+.github

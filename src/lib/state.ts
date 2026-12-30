@@ -1,3 +1,4 @@
+import { at } from "./bytes";
 import { SENSOR, SETTINGS, unitFrame } from "./frames";
 
 export const MODES = { auto: 0, cool: 1, dry: 2, heat: 4, fan_only: 6 } as const;
@@ -35,27 +36,25 @@ export const isAnswer = (d: Uint8Array, selector: number) =>
 
 export function parseSettings(d: Uint8Array): AcState {
   return {
-    power: bit(d[0x12], 5),
-    mode: nameOf(MODES, d[0x0f] >> 5, "auto"),
-    targetTemperature: 8 + (d[0x0a] >> 3) + (bit(d[0x0c], 7) ? 0.5 : 0),
+    power: bit(at(d, 0x12), 5),
+    mode: nameOf(MODES, at(d, 0x0f) >> 5, "auto"),
+    targetTemperature: 8 + (at(d, 0x0a) >> 3) + (bit(at(d, 0x0c), 7) ? 0.5 : 0),
     currentTemperature: null,
-    fanSpeed: nameOf(FANS, d[0x0d] >> 5, "auto"),
-    quiet: bit(d[0x0e], 7),
-    turbo: bit(d[0x0e], 6),
-    sleep: bit(d[0x0f], 2),
-    light: bit(d[0x14], 4),
-    health: bit(d[0x12], 1),
-    eco: bit(d[0x12], 3),
-    mildew: bit(d[0x14], 3),
-    clean: bit(d[0x12], 2),
-    swingVert: (d[0x0a] & 7) === 6 ? 0 : d[0x0a] & 7,
-    swingHor: d[0x0b] >> 5 ? 1 : 0,
+    fanSpeed: nameOf(FANS, at(d, 0x0d) >> 5, "auto"),
+    quiet: bit(at(d, 0x0e), 7),
+    turbo: bit(at(d, 0x0e), 6),
+    sleep: bit(at(d, 0x0f), 2),
+    light: bit(at(d, 0x14), 4),
+    health: bit(at(d, 0x12), 1),
+    eco: bit(at(d, 0x12), 3),
+    mildew: bit(at(d, 0x14), 3),
+    clean: bit(at(d, 0x12), 2),
+    swingVert: (at(d, 0x0a) & 7) === 6 ? 0 : at(d, 0x0a) & 7,
+    swingHor: at(d, 0x0b) >> 5 ? 1 : 0,
   };
 }
 
-export const parseRoom = (d: Uint8Array) => (d[0x0f] & 0x1f) + (d[0x0f] > 63 ? 32 : 0) + d[0x1f] / 10;
-
-const put = (byte: number, mask: number, value: number) => (byte & ~mask) | (value & mask);
+export const parseRoom = (d: Uint8Array) => (at(d, 0x0f) & 0x1f) + (at(d, 0x0f) > 63 ? 32 : 0) + at(d, 0x1f) / 10;
 
 /**
  * The frame that writes the settings. A write replaces all of them, so it starts from what
@@ -67,24 +66,27 @@ export function writeFrame(reported: Uint8Array, change: Partial<AcState>): Uint
   // The last two bytes are the checksum of the reported frame.
   p.set(reported.subarray(0, Math.min(23, reported.length - 2)));
   p.set([0xbb, 0, 6, 0x80, 0, 0, 0x0f, 0, 1, 1]);
-  p[0x0d] &= 0xe0;
-  p[0x0e] &= 0xc0;
-  p[0x12] &= 0x3f;
-  if (!bit(p[0x15], 7)) p[0x15] = 0;
-  p[0x16] &= 0x10;
+  p[0x0d] = at(p, 0x0d) & 0xe0;
+  p[0x0e] = at(p, 0x0e) & 0xc0;
+  p[0x12] = at(p, 0x12) & 0x3f;
+  if (!bit(at(p, 0x15), 7)) p[0x15] = 0;
+  p[0x16] = at(p, 0x16) & 0x10;
 
-  const flag = (at: number, n: number, on?: boolean) => {
-    if (on !== undefined) p[at] = put(p[at], 1 << n, on ? 1 << n : 0);
+  const set = (i: number, mask: number, value: number) => {
+    p[i] = (at(p, i) & ~mask) | (value & mask);
+  };
+  const flag = (i: number, n: number, on: boolean | undefined) => {
+    if (on !== undefined) set(i, 1 << n, on ? 1 << n : 0);
   };
   if (change.targetTemperature !== undefined) {
     const t = Math.min(32, Math.max(16, change.targetTemperature));
-    p[0x0a] = put(p[0x0a], 0xf8, (Math.floor(t) - 8) << 3);
+    set(0x0a, 0xf8, (Math.floor(t) - 8) << 3);
     flag(0x0c, 7, t % 1 >= 0.5);
   }
-  if (change.swingVert !== undefined) p[0x0a] = put(p[0x0a], 0x07, change.swingVert);
-  if (change.swingHor !== undefined) p[0x0b] = put(p[0x0b], 0xe0, change.swingHor << 5);
+  if (change.swingVert !== undefined) set(0x0a, 0x07, change.swingVert);
+  if (change.swingHor !== undefined) set(0x0b, 0xe0, change.swingHor << 5);
   if (change.fanSpeed !== undefined) p[0x0d] = FANS[change.fanSpeed] << 5;
-  if (change.mode !== undefined) p[0x0f] = put(p[0x0f], 0xe0, MODES[change.mode] << 5);
+  if (change.mode !== undefined) set(0x0f, 0xe0, MODES[change.mode] << 5);
   flag(0x0e, 7, change.quiet);
   flag(0x0e, 6, change.turbo);
   flag(0x0f, 2, change.sleep);

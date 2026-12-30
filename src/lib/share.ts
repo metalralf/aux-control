@@ -10,15 +10,23 @@ export function toShareCode(units: Unit[]): string {
   return MARK + b64(utf8(JSON.stringify(real)));
 }
 
-const isHex = (v: unknown, size?: number) =>
-  typeof v === "string" && /^([0-9a-f]{2})+$/.test(v) && (!size || v.length === size);
+const isHex = (v: unknown, size?: number): v is string =>
+  typeof v === "string" && /^([0-9a-f]{2}){1,64}$/.test(v) && (!size || v.length === size);
+
+/** A code comes from outside, so it may only point to an address that a home network can have. */
+export function isHomeAddress(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) return false;
+  const [a = 0, b = 0, ...rest] = v.split(".").map(Number);
+  if (Math.max(a, b, ...rest) > 255) return false;
+  return a === 10 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254);
+}
 
 function readUnit(u: Partial<Unit> | null): Unit | null {
   if (!u || !isHex(u.mac, 12) || (u.kind !== "aplus" && u.kind !== "legacy")) return null;
   if (typeof u.name !== "string" || !u.name.trim()) return null;
-  const host = typeof u.host === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(u.host) ? u.host : null;
-  const unit: Unit = { mac: u.mac as string, name: u.name.trim().slice(0, 40), host, kind: u.kind };
-  if (Number.isInteger(u.devtype)) unit.devtype = u.devtype;
+  const host = isHomeAddress(u.host) ? u.host : null;
+  const unit: Unit = { mac: u.mac, name: u.name.trim().slice(0, 40), host, kind: u.kind };
+  if (u.devtype !== undefined && Number.isInteger(u.devtype)) unit.devtype = u.devtype;
   if (isHex(u.passcode)) unit.passcode = u.passcode;
   if (u.access && isHex(u.access.secret)) {
     unit.access = { secret: u.access.secret, counted: !!u.access.counted, reversed: !!u.access.reversed };

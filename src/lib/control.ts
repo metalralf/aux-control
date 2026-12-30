@@ -25,7 +25,8 @@ export async function control(lan: Lan, store: Store, mac: string, change?: Part
   // It may have been renamed or removed meanwhile.
   const current = store.find(mac);
   if (!current) throw new AppError("gone");
-  let next: Unit = { ...current, host: hit.host, kind: hit.kind, devtype: hit.devtype };
+  const { locked: _, ...seen } = hit;
+  let next: Unit = { ...current, ...seen };
   await store.keep(next);
   if (next.kind === "aplus" && !next.access) next = await connect(lan, next, store.keep);
   return exchange(lan, next, change);

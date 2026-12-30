@@ -99,7 +99,7 @@ export function App() {
               key={u.mac}
               unit={u}
               open={!several || open === u.mac}
-              onToggle={several ? () => setOpen(open === u.mac ? null : u.mac) : undefined}
+              {...(several && { onToggle: () => setOpen(open === u.mac ? null : u.mac) })}
             />
           ))}
         {tab === 0 && ready && !units.length && (

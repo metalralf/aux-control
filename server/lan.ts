@@ -25,7 +25,7 @@ export const lan: Lan = {
   async prepare() {},
   async info() {
     const a = address();
-    return { canJoin: false, ip: a?.address, prefix: a?.cidr ? Number(a.cidr.split("/")[1]) : undefined };
+    return { canJoin: false, ...(a && { ip: a.address, prefix: Number(a.cidr?.split("/")[1] ?? 24) }) };
   },
   async ssid() {
     return {};

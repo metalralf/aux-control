@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     # The units are found by UDP broadcast, which does not leave a bridged network.
     network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       PORT: ${PORT:-3100}
       AUX_PASSWORD: ${AUX_PASSWORD:?Set a password in the .env file}

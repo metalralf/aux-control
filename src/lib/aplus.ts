@@ -1,6 +1,6 @@
 /** The local channel of a newer module, TCP 12416. */
 import { md5 } from "@noble/hashes/legacy.js";
-import { b64, concat, hex, le16, unb64, unhex } from "./bytes";
+import { at, b64, concat, hex, le16, u16be, u16le, unb64, unhex } from "./bytes";
 import { AppError, message } from "./error";
 import {
   DATA,
@@ -61,7 +61,7 @@ class Link {
   async next(deadline: number): Promise<Message | null> {
     while (true) {
       if (this.buffer.length >= 4) {
-        const size = this.buffer[2] | (this.buffer[3] << 8);
+        const size = u16le(this.buffer, 2);
         if (this.buffer[0] !== 0xa5 || this.buffer[1] !== 0xa5 || size < 10 || size > 4096) {
           throw new AppError("strange");
         }
@@ -86,47 +86,59 @@ class Link {
 }
 
 /** The passcode from a reply to the framed request: its length, then the passcode. */
-const framedPasscode = (p: Uint8Array) => (p[0] && p.length > p[0] ? p.slice(1, 1 + p[0]) : null);
+const framedPasscode = (p: Uint8Array) => (at(p, 0) && p.length > at(p, 0) ? p.slice(1, 1 + at(p, 0)) : null);
+
+/** Asks with the framed requests. */
+async function askFramed(link: Link): Promise<Uint8Array | null> {
+  for (const kind of [PASSCODE, DETAILS]) {
+    await link.send(kind);
+    const end = Date.now() + WAIT;
+    let m = await link.next(end);
+    while (m) {
+      log(`answer ${m.kind.toString(16)}, ${m.payload.length} bytes`);
+      const code = m.kind === REPLY + PASSCODE ? framedPasscode(m.payload) : null;
+      if (code) return code;
+      m = await link.next(end);
+    }
+    if (link.closed) break;
+  }
+  return null;
+}
+
+/** The passcode from what has come so far for the unframed request: framed or not. */
+function plainPasscode(data: Uint8Array): Uint8Array | null {
+  if (data[0] === 0xa5) {
+    const m = unpack(data);
+    return m?.kind === REPLY + PASSCODE ? framedPasscode(m.payload) : null;
+  }
+  if (data.length < 10 || u16be(data, 6) !== 7) return null;
+  const size = u16be(data, 8);
+  return size && data.length >= 10 + size ? data.slice(10, 10 + size) : null;
+}
+
+/** Asks with the unframed request. */
+async function askPlain(link: Link): Promise<Uint8Array | null> {
+  await link.raw(unhex("0000000303000006"));
+  let data: Uint8Array = new Uint8Array();
+  const end = Date.now() + WAIT;
+  while (Date.now() < end && !link.closed) {
+    data = concat(data, await link.bytes(end - Date.now()));
+    const code = plainPasscode(data);
+    if (code) return code;
+  }
+  return null;
+}
 
 /** Asks for the passcode. Some modules hand it out only once, so the caller keeps it at once. */
 export async function askPasscode(lan: Lan, host: string): Promise<Uint8Array | null> {
-  const link = await Link.open(lan, host);
-  try {
-    for (const kind of [PASSCODE, DETAILS]) {
-      await link.send(kind);
-      const end = Date.now() + WAIT;
-      let m = await link.next(end);
-      while (m) {
-        log(`answer ${m.kind.toString(16)}, ${m.payload.length} bytes`);
-        const code = m.kind === REPLY + PASSCODE ? framedPasscode(m.payload) : null;
-        if (code) return code;
-        m = await link.next(end);
-      }
-      if (link.closed) break;
-    }
-  } finally {
-    await link.close();
-  }
-  // Some modules answer this unframed request instead, and not only once.
-  for (let turn = 0; turn < 3; turn++) {
-    const plain = await Link.open(lan, host);
+  // Some modules answer only the unframed request, and not always the first one.
+  for (const ask of [askFramed, askPlain, askPlain, askPlain]) {
+    const link = await Link.open(lan, host);
     try {
-      await plain.raw(unhex("0000000303000006"));
-      let data: Uint8Array = new Uint8Array();
-      const end = Date.now() + WAIT;
-      while (Date.now() < end && !plain.closed) {
-        data = concat(data, await plain.bytes(end - Date.now()));
-        if (data[0] === 0xa5) {
-          const m = unpack(data);
-          const code = m?.kind === REPLY + PASSCODE ? framedPasscode(m.payload) : null;
-          if (code) return code;
-        } else if (data.length >= 10) {
-          const size = (data[8] << 8) | data[9];
-          if (((data[6] << 8) | data[7]) === 7 && size && data.length >= 10 + size) return data.slice(10, 10 + size);
-        }
-      }
+      const code = await ask(link);
+      if (code) return code;
     } finally {
-      await plain.close();
+      await link.close();
     }
   }
   return null;

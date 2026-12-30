@@ -64,7 +64,12 @@ export async function discover(lan: Lan): Promise<Found[]> {
 }
 
 /** Sends the home network to the unit through its own hotspot. */
-export async function pair(lan: Lan, ssid: string, password: string, step: (s: StepCode) => void) {
+export async function pair(
+  lan: Lan,
+  ssid: string,
+  password: string,
+  step: (s: StepCode) => void,
+): Promise<{ mac: string; passcode?: string } | null> {
   setupMessage(ssid, password, 1);
   await lan.prepare();
   const { canJoin } = await lan.info();
@@ -92,7 +97,7 @@ export async function pair(lan: Lan, ssid: string, password: string, step: (s: S
         const got = m?.kind === REPLY + SETUP ? readSetupReply(m.payload) : null;
         if (got) {
           log(`accepted, passcode: ${got.passcode ? "yes" : "no"}`);
-          return { mac: hex(got.mac), passcode: got.passcode ? hex(got.passcode) : undefined };
+          return { mac: hex(got.mac), ...(got.passcode && { passcode: hex(got.passcode) }) };
         }
       }
     }

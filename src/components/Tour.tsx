@@ -8,7 +8,7 @@ const STEPS = ["header", "power", "temperature", "mode", "fan", "extras"] as con
 export function Tour({ onEnd }: { onEnd: () => void }) {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<DOMRect | null>(null);
-  const target = STEPS[index];
+  const target = STEPS[index] ?? STEPS[0];
   const title = t(`tour.${target}.title`);
 
   useEffect(() => {

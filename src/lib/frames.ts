@@ -1,5 +1,5 @@
 import { cbc } from "@noble/ciphers/aes.js";
-import { concat, le16, unhex, utf8 } from "./bytes";
+import { at, concat, le16, u16be, u16le, unhex, utf8 } from "./bytes";
 import { AppError } from "./error";
 
 /** Message types of the local channel; an answer carries REPLY + type. */
@@ -32,9 +32,9 @@ export function pack(kind: number, serial: number, payload: Uint8Array = new Uin
 export type Message = { kind: number; serial: number; payload: Uint8Array };
 
 export function unpack(m: Uint8Array): Message | null {
-  if (m.length < 10 || m[0] !== 0xa5 || m[1] !== 0xa5 || (m[2] | (m[3] << 8)) !== m.length) return null;
-  if (crc16(m.subarray(0, -2)) !== ((m[m.length - 2] << 8) | m[m.length - 1])) return null;
-  return { kind: m[4] | (m[5] << 8), serial: m[6] | (m[7] << 8), payload: m.slice(8, -2) };
+  if (m.length < 10 || m[0] !== 0xa5 || m[1] !== 0xa5 || u16le(m, 2) !== m.length) return null;
+  if (crc16(m.subarray(0, -2)) !== u16be(m, m.length - 2)) return null;
+  return { kind: u16le(m, 4), serial: u16le(m, 6), payload: m.slice(8, -2) };
 }
 
 export const encrypt = (key: Uint8Array, data: Uint8Array) => cbc(key, ZERO_IV).encrypt(data);
@@ -50,7 +50,7 @@ export function decrypt(key: Uint8Array, data: Uint8Array): Uint8Array | null {
 /** Checksum that closes a frame of the unit. */
 export function checksum16(p: Uint8Array): number {
   let total = 0;
-  for (let i = 0; i < p.length; i += 2) total += (p[i] << 8) + (p[i + 1] ?? 0);
+  for (let i = 0; i < p.length; i += 2) total += u16be(p, i);
   total = (total >>> 16) + (total & 0xffff);
   return ~total & 0xffff;
 }
@@ -78,8 +78,9 @@ export function setupMessage(ssid: string, password: string, serial: number): Ui
 
 /** MAC and passcode from the answer to the setup message; no passcode outside setup mode. */
 export function readSetupReply(p: Uint8Array): { mac: Uint8Array; passcode: Uint8Array | null } | null {
-  if (p.length < 10 || p[2] !== 6 || p.length < 10 + p[9]) return null;
-  return { mac: p.slice(3, 9), passcode: p[9] ? p.slice(10, 10 + p[9]) : null };
+  const size = at(p, 9);
+  if (p.length < 10 || p[2] !== 6 || p.length < 10 + size) return null;
+  return { mac: p.slice(3, 9), passcode: size ? p.slice(10, 10 + size) : null };
 }
 
 /** The fixed value of the firmware: some modules take it in place of the passcode. */

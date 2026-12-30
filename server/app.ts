@@ -15,6 +15,27 @@ type Options = { lan: Lan; password: string; file: string; dist: string };
 
 const FLAGS = ["power", "quiet", "turbo", "sleep", "light", "health", "eco", "mildew", "clean"] as const;
 
+/** The page may only load its own files, and no other page may show it. MUI writes its styles into the page. */
+const SAFE = {
+  "Content-Security-Policy":
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Cross-Origin-Opener-Policy": "same-origin",
+};
+
+/** The file a request asks for, or null when it is not a plain path inside the page. */
+function readPath(path: string): string | null {
+  try {
+    const target = normalize(decodeURIComponent(path));
+    return target.startsWith("/") && !/\.\.|\0/.test(target) ? target : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Keeps only the settings the app knows, with values that make sense. */
 export function readChange(raw: unknown): Partial<AcState> | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -52,7 +73,7 @@ export function createApp({ lan, password, file, dist }: Options) {
     async keep(unit) {
       const at = data.units.findIndex((u) => u.mac === unit.mac);
       // The name may have changed while the unit was being reached.
-      if (at >= 0) data.units[at] = { ...unit, name: data.units[at].name };
+      if (at >= 0) data.units[at] = { ...unit, name: data.units[at]?.name ?? unit.name };
       else data.units.push(unit);
       save();
     },
@@ -61,7 +82,7 @@ export function createApp({ lan, password, file, dist }: Options) {
 
   /** In the language of the browser that asks. */
   function freeName(base?: unknown) {
-    const known = DEFAULT_NAMES.find((n) => n === base) ?? DEFAULT_NAMES[0];
+    const known = DEFAULT_NAMES.find((n) => n === base) ?? "AC";
     return firstFreeName(
       data.units.map((u) => u.name),
       known,
@@ -139,42 +160,50 @@ export function createApp({ lan, password, file, dist }: Options) {
     },
   };
 
-  const json = (body: unknown, status = 200, headers = {}) => Response.json(body, { status, headers });
+  const json = (body: unknown, status = 200, headers = {}) =>
+    Response.json(body, { status, headers: { ...SAFE, "Cache-Control": "no-store", ...headers } });
+
+  async function page(req: Request, path: string): Promise<Response> {
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405, headers: SAFE });
+    const target = readPath(path);
+    const asset = target && Bun.file(join(dist, target === "/" ? "index.html" : target));
+    if (!asset || !(await asset.exists())) return new Response("Not found", { status: 404, headers: SAFE });
+    const cache = target.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
+    return new Response(asset, { headers: { ...SAFE, "Cache-Control": cache } });
+  }
+
+  function login(given: string, secure: boolean): Response {
+    failures = failures.filter((t) => t > Date.now() - 60_000);
+    if (failures.length >= 10) return json({ error: "tooMany" }, 429);
+    if (!same(given, password)) {
+      failures.push(Date.now());
+      return json({ error: "wrongPassword" }, 401);
+    }
+    const cookie = `aux_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=34560000`;
+    return json({ result: null }, 200, { "Set-Cookie": secure ? `${cookie}; Secure` : cookie });
+  }
+
+  /** The request as an object, or null when it is not one the page would send. */
+  async function readBody(req: Request): Promise<Record<string, unknown> | null> {
+    // Together with the SameSite cookie this keeps other pages from sending commands.
+    if (req.method !== "POST" || !req.headers.get("content-type")?.startsWith("application/json")) return null;
+    const body: unknown = await req.json().catch(() => null);
+    return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  }
 
   return async function handle(req: Request): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (path === "/health") return json({ ok: true });
-    if (!path.startsWith("/api/")) {
-      if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
-      const target = normalize(decodeURIComponent(path));
-      const asset = Bun.file(join(dist, target === "/" ? "index.html" : target));
-      if (!target.startsWith("/") || target.includes("..") || !(await asset.exists())) {
-        return new Response("Not found", { status: 404 });
-      }
-      const cache = target.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
-      return new Response(asset, { headers: { "Cache-Control": cache, "X-Frame-Options": "DENY" } });
-    }
-    // Together with the SameSite cookie this keeps other pages from sending commands.
-    if (req.method !== "POST" || !req.headers.get("content-type")?.startsWith("application/json")) {
-      return json({ error: "badRequest" }, 400);
-    }
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") return json({ error: "badRequest" }, 400);
+    if (!path.startsWith("/api/")) return page(req, path);
+    const body = await readBody(req);
+    if (!body) return json({ error: "badRequest" }, 400);
     const name = path.slice(5);
-    if (name === "login") {
-      failures = failures.filter((t) => t > Date.now() - 60_000);
-      if (failures.length >= 10) return json({ error: "tooMany" }, 429);
-      if (!same(text(body.password), password)) {
-        failures.push(Date.now());
-        return json({ error: "wrongPassword" }, 401);
-      }
-      const cookie = `aux_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=34560000`;
-      return json({ result: null }, 200, { "Set-Cookie": cookie });
-    }
+    if (name === "login") return login(text(body.password), req.headers.get("x-forwarded-proto") === "https");
     if (!signedIn(req)) return json({ error: "loginAgain" }, 401);
-    if (!Object.hasOwn(actions, name)) return json({ error: "noAction" }, 404);
+    const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
+    if (!action) return json({ error: "noAction" }, 404);
     try {
-      return json({ result: (await actions[name](body)) ?? null });
+      return json({ result: (await action(body)) ?? null });
     } catch (err) {
       return json({ error: message(err) }, 422);
     }

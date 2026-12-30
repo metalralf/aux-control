@@ -93,7 +93,8 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
       // The module may never hand its passcode out again, so it is kept before anything else.
       if (got) {
         const old = findUnit(got.mac);
-        await keepUnit({ name: freeName(), ...old, access: undefined, ...got, host: null, kind: "aplus" });
+        const { access: _, ...rest } = old ?? { name: freeName() };
+        await keepUnit({ ...rest, ...got, host: null, kind: "aplus" });
       }
       setStep(canJoin ? "wait" : "waitManual");
       const hit = await waitFor(lan, got?.mac ?? null, before);
@@ -145,17 +146,17 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
               onChange={(e: unknown) => setSsid(text(e))}
               slotProps={{
                 htmlInput: { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off" },
-                input: canJoin
-                  ? {
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton aria-label={t("pair.currentSsid")} edge="end" onClick={() => fillSsid(true)}>
-                            <Wifi />
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }
-                  : undefined,
+                ...(canJoin && {
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton aria-label={t("pair.currentSsid")} edge="end" onClick={() => fillSsid(true)}>
+                          <Wifi />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }),
               }}
             />
             <TextField
