@@ -652,7 +652,7 @@ class Klima:
         s = Legacy(unit) if unit["kind"] == "legacy" else Session(unit, unit["access"])
 
         def ask(frame, fits):
-            for turn in range(3):
+            for _ in range(3):
                 if got := s.ask(frame, fits):
                     return got
                 time.sleep(0.7)

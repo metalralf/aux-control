@@ -1,0 +1,7 @@
+line-length = 130
+target-version = "py313"
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+# CBC pairs blocks of one length on purpose; the last may be shorter.
+ignore = ["B905"]

@@ -14,7 +14,15 @@ permissions:
   contents: write
 
 jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml
+    permissions:
+      contents: read
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   apk:
+    needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,10 +37,7 @@ jobs:
           java-version: 21
           cache: gradle
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun test
       - run: bun run build
-      - run: python3 iphone/test_klima.py
       - run: python3 iphone/build.py
       - run: node_modules/.bin/cap sync android
       - run: sh ./gradlew assembleDebug --no-daemon

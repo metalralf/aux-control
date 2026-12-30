@@ -63,7 +63,9 @@ class App(unittest.TestCase):
         self.klima.api("import", {"code": share([UNIT])})
         self.klima.api("rename", {"mac": UNIT["mac"], "name": "Háló"})
         self.klima.api("import", {"code": "Szia\n" + share([{**UNIT, "name": "Klíma 2"}])})
-        self.assertEqual(self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Háló", "host": "127.0.0.1", "kind": "aplus"}])
+        self.assertEqual(
+            self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Háló", "host": "127.0.0.1", "kind": "aplus"}]
+        )
         self.klima.api("import", {"code": share([{**UNIT, "name": "Konyha"}])})
         kept = k.Klima(self.klima.path).find(UNIT["mac"])
         self.assertEqual((kept["name"], kept["passcode"]), ("Konyha", "3031"))

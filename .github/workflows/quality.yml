@@ -1,0 +1,68 @@
+name: Quality gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+  # The release waits for this one.
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, tests, coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # SonarQube tells new code from old by the history.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Biome
+        run: bun run lint
+      - name: Types and build
+        run: bun run build
+      - name: Tests with coverage
+        run: bun run test:coverage
+      - name: Python lint and format
+        run: |
+          pipx run ruff==0.16.9 check iphone
+          pipx run ruff==0.16.9 format --check iphone
+      - name: Python tests with coverage
+        run: |
+          pipx run coverage run iphone/test_klima.py
+          pipx run coverage report --fail-under=50
+          pipx run coverage xml
+      - name: SonarQube Cloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v9
+      - name: SonarQube Cloud is not set up
+        if: env.SONAR_TOKEN == ''
+        run: echo "::notice::No SONAR_TOKEN secret, the SonarQube analysis was skipped."
+
+  mutation:
+    name: Mutation test (Stryker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run test:mutation
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report
+          path: reports/mutation/mutation.html
+          retention-days: 14

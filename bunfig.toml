@@ -1,0 +1,6 @@
+[test]
+coverageReporter = ["text", "lcov"]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["src/__tests__/**", "src/lib/demo.ts"]
+# For each file on its own.
+coverageThreshold = { lines = 0.8, functions = 0.65 }

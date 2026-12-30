@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "tsc && tsc -p server && vite build",
     "test": "bun test",
-    "lint": "biome check src/ server/",
+    "lint": "biome ci --error-on-warnings src/ server/",
     "lint:fix": "biome check --write src/ server/",
     "sync": "cap sync",
     "server": "bun server/index.ts",
-    "server:build": "bun build server/index.ts --target=bun --outfile=build/server.js"
+    "server:build": "bun build server/index.ts --target=bun --outfile=build/server.js",
+    "test:coverage": "bun test --coverage",
+    "test:mutation": "stryker run",
+    "check": "bun run lint && bun run build && bun run test:coverage && python3 iphone/test_klima.py"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
@@ -31,6 +34,7 @@
     "@biomejs/biome": "^2.6.12",
     "@capacitor/cli": "^9.2.1",
     "@preact/preset-vite": "^2.10.6",
+    "@stryker-mutator/core": "^10.3.0",
     "bun-types": "^1.5.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

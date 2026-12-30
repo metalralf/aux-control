@@ -1,8 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
+import dgram from "node:dgram";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FakeUnit, fakeClock, fakeLan, MAC } from "../../src/__tests__/fake-lan";
 import { b64, unb64, utf8 } from "../../src/lib/bytes";
 import { toShareCode } from "../../src/lib/share";
 import { createApp, readChange } from "../app";
@@ -72,6 +74,54 @@ test("the sockets carry data, time out and notice the end", async () => {
   expect((await lan.tcpRead({ id, timeoutMs: 1000 })).closed).toBe(true);
   await lan.tcpClose({ id });
   echo.close();
+});
+
+test("datagrams come back, and it stops waiting", async () => {
+  const echo = dgram.createSocket("udp4", (m, from) => echo.send(m, from.port, from.address));
+  await new Promise<void>((r) => echo.bind(0, "127.0.0.1", r));
+  const ask = { hosts: ["127.0.0.1"], port: echo.address().port, data: b64(utf8("hi")), timeoutMs: 80 };
+  const want = { replies: [{ host: "127.0.0.1", data: ask.data }], failed: 0 };
+  expect(await lan.udp(ask)).toEqual(want);
+  expect(await lan.udp({ ...ask, first: true })).toEqual(want);
+  echo.close();
+  expect((await lan.info()).canJoin).toBe(false);
+});
+
+test("finds, adds and controls a unit, and joins polls that come together", async () => {
+  const clock = fakeClock();
+  try {
+    const unit = new FakeUnit();
+    const own = createApp({
+      lan: fakeLan([unit], clock),
+      password: "correct horse",
+      file: join(dir, "b.json"),
+      dist: dir,
+    });
+    let cookie = "";
+    const ask = async (name: string, body: unknown = {}) => {
+      const headers = { "Content-Type": "application/json", cookie };
+      const r = await own(new Request(`http://x/api/${name}`, { method: "POST", headers, body: JSON.stringify(body) }));
+      cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+      return { status: r.status, ...(await r.json()) };
+    };
+    await ask("login", { password: "correct horse" });
+    expect((await ask("add", { mac: MAC })).status).toBe(422);
+    expect((await ask("discover")).result).toHaveLength(1);
+    expect((await ask("add", { mac: MAC })).status).toBe(200);
+    expect((await ask("units")).result[0].name).toBe("Klíma");
+    const before = unit.sessions;
+    const [a, b] = await Promise.all([ask("control", { mac: MAC }), ask("control", { mac: MAC })]);
+    expect(a.result.targetTemperature).toBe(24);
+    expect(b).toEqual(a);
+    expect(unit.sessions).toBe(before + 1);
+    expect((await ask("control", { mac: MAC, change: { power: false } })).result.power).toBe(false);
+    expect((await ask("control", { mac: MAC, change: { nothing: 1 } })).status).toBe(422);
+    expect((await ask("nothing")).status).toBe(404);
+    expect((await ask("rename", { mac: MAC, name: " " })).status).toBe(422);
+    expect((await ask("log")).result).toContain("a klíma válaszol");
+  } finally {
+    clock.restore();
+  }
 });
 
 // Last: it uses up the attempts.

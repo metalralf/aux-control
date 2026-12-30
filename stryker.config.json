@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test --bail"
+  },
+  "mutate": [
+    "src/lib/*.ts",
+    "!src/lib/{lan,demo,log}.ts"
+  ],
+  "ignorePatterns": [
+    "android",
+    "ios",
+    "plugins",
+    "docs",
+    "public",
+    "dist",
+    "build",
+    "coverage",
+    "iphone"
+  ],
+  "timeoutMS": 4000,
+  "reporters": [
+    "clear-text",
+    "progress",
+    "html",
+    "json"
+  ],
+  "clearTextReporter": {
+    "reportTests": false,
+    "allowColor": false
+  },
+  "thresholds": {
+    "high": 90,
+    "low": 85,
+    "break": 80
+  },
+  "mutator": {
+    "excludedMutations": [
+      "StringLiteral"
+    ]
+  }
+}
