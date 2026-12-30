@@ -7,6 +7,7 @@
   "empty.title": "Még nincs klíma",
   "empty.add": "Klíma hozzáadása",
   "language": "Nyelv",
+  "credit.source": "Forráskód. Kereskedelmi célra nem használható.",
   "card.off": "Ki",
   "card.room": "Szoba: {value}",
   "card.turnOn": "{name}: bekapcsolás",

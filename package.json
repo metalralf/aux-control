@@ -1,6 +1,8 @@
 {
   "name": "aux-control",
   "description": "Control AUX air conditioners from your phone over the local network, without the cloud or the vendor app.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "metalralf (https://github.com/metalralf)",
   "private": true,
   "version": "0.1.0",
   "type": "module",

@@ -4,6 +4,9 @@
     klima    opens the page
 
 The protocol is a port of src/lib, itself based on github.com/maxmirazh33/aircore (MIT).
+
+Required Notice: Copyright 2026 metalralf (https://github.com/metalralf/aux-control)
+No commercial use: https://polyformproject.org/licenses/noncommercial/1.0.0
 """
 
 import base64

@@ -11,4 +11,5 @@ Capacitor app (Preact, Vite, MUI, TypeScript, Bun, Biome) that controls AUX air 
 - Errors are codes (`AppError("noWifi")`, `KlimaError("noWifi")`, `{"error": "noWifi"}`), and the UI has the words as `error.<code>`. A new code needs a text in every language.
 - `docs/index.html` and `docs/hu.html` are the same guide in two languages: change both.
 - Never log a Wi-Fi password or a passcode. A passcode may be handed out only once: store it before using it.
+- PolyForm Noncommercial license. The "Required Notice" line stays in `NOTICE.md` and `iphone/klima.py`. No GPL or AGPL code may be added.
 - Checks: `bun run check`; the release also needs `bun run test:mutation` at 80% or more. `src/__tests__/fake-lan.ts` simulates the units: extend it with the protocol. After changing `plugins/lan` run `bun install` and `bun run sync` (Node 24).

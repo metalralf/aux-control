@@ -2,35 +2,41 @@
 
 Control AUX air conditioners from your phone over the local network, without the cloud, a QR code or the vendor app.
 
-<img src="docs/app.png" alt="The app with the demo unit: temperature, mode, fan, louver and extras" width="280" align="right">
+<p align="center"><img src="docs/app.png" alt="The app with the demo unit: temperature, mode, fan, louver and extras" width="300"></p>
 
-AUX makes air conditioners under its own name and for other brands. Their Wi-Fi module normally wants AC Freedom or AUX Home and a cloud account. This app talks to the unit directly instead:
+The Wi-Fi module of these units normally wants AC Freedom or AUX Home and a cloud account. This app talks to the unit directly.
 
-- **Pairs** a unit with your home Wi-Fi (Android), by the network the unit opens after a Wi-Fi reset
-- **Controls** power, temperature, mode, fan, louvers, sleep, display, health, eco, anti-mold and self-clean, and shows the real state of the unit
-- **Several units**, each with its own name, and a share code that hands them over to another phone
-- **Demo unit and tour**, so you can try it without an air conditioner
+## What it does
+
+- **Pairs** a unit with your home Wi-Fi (Android)
+- **Controls** temperature, mode, fan, louvers and extras, and shows the real state of the unit
+- **Several units**, each with its own name
+- **Share code** that hands the units over to another phone
+- **Demo unit**, to try it without an air conditioner
 - **English and Hungarian**
 
-It works with a real unit on Android and on an iPhone. The native iOS build and the server have not been tried with a real one. This project is not affiliated with AUX.
-
-Illustrated guide: [`docs/index.html`](docs/index.html), in Hungarian [`docs/hu.html`](docs/hu.html) (download it and open it in a browser).
+It works with a real unit on Android and on an iPhone. The native iOS build and the server have not been tried with a real one. Not affiliated with AUX.
 
 ## Installation
 
-| Phone | How | Pairs new units |
-|---|---|---|
-| Android | APK from the [latest release](https://github.com/metalralf/aux-control/releases/latest) | yes |
-| iPhone | one command in the free a-Shell mini app | no, imports them with a code |
-| Any browser | server on the home network, with Docker | no, imports them with a code |
+- **Android:** the APK from the [latest release](https://github.com/metalralf/aux-control/releases/latest). This is the one that pairs new units.
+- **iPhone:** one command in the free a-Shell mini app, see below.
+- **Any browser:** a server on the home network, see below.
+
+The iPhone and the browser import the units from the Android app with a code. There is an illustrated guide in [English](docs/index.html) and [Hungarian](docs/hu.html): download it and open it in a browser.
 
 ### iPhone, without a server
 
 A single Python file runs the page on the phone itself and talks to the units. It does not expire and needs no developer account.
 
 1. Install **a-Shell mini** from the App Store and start it once.
-2. In a-Shell: `curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh`
-3. Start it with `klima`. The command of step 2 also updates it.
+2. Paste this into a-Shell. The same command updates it later.
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh
+   ```
+
+3. Start it with `klima`.
 4. Devices → paste the code copied from the Android app. Allow the local network.
 
 ### Server, for any browser
@@ -77,3 +83,13 @@ bun run test:mutation  # Stryker, a few minutes
 ## Credits
 
 The protocol is based on [maxmirazh33/aircore](https://github.com/maxmirazh33/aircore) (MIT, © 2026 Maxim Kolokolnikov, see `THIRD_PARTY.md`) and on the notes of [ElDavoo/auxfreedom](https://github.com/ElDavoo/auxfreedom).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE), © 2026 metalralf. In short:
+
+- You may use, change and share the code for any noncommercial purpose.
+- Commercial use is not allowed without a separate license from metalralf.
+- Every copy and changed version must carry the license and the `Required Notice` line of [`NOTICE.md`](NOTICE.md), which credits metalralf and links here.
+
+The parts taken from aircore stay under the MIT License.

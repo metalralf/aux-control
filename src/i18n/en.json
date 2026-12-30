@@ -7,6 +7,7 @@
   "empty.title": "No air conditioner yet",
   "empty.add": "Add an air conditioner",
   "language": "Language",
+  "credit.source": "Source code. No commercial use.",
   "card.off": "Off",
   "card.room": "Room: {value}",
   "card.turnOn": "{name}: turn on",

@@ -22,6 +22,7 @@ import { AppError, message, type StepCode } from "../lib/error";
 import { lan } from "../lib/lan";
 import { log } from "../lib/log";
 import { allUnits, findUnit, freeName, keepUnit, loadUnits } from "../store";
+import { Credit } from "./Credit";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ShareView } from "./ShareView";
 import { UnitList } from "./UnitList";
@@ -205,6 +206,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
         </CardContent>
       </Card>
       <ShareView />
+      <Credit />
     </Box>
   );
 }
