@@ -252,7 +252,7 @@ export function fakeLan(units: FakeUnit[], clock: { pass(ms: number): void }) {
       const unit = units.find((u) => u.o.host === host && !(u instanceof FakeLegacy));
       if (!unit || port !== 12416) {
         clock.pass(timeoutMs);
-        throw new Error("unreachable");
+        throw new Error(`failed to connect to /${host}`);
       }
       open.set(nextId, { talk: unit.connection(), waiting: [] });
       return { id: nextId++ };

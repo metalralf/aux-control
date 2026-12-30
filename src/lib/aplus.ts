@@ -37,8 +37,13 @@ class Link {
   ) {}
 
   static async open(lan: Lan, host: string) {
-    const { id } = await lan.tcpOpen({ host, port: APLUS_PORT, timeoutMs: 4000 });
-    return new Link(lan, id);
+    try {
+      const { id } = await lan.tcpOpen({ host, port: APLUS_PORT, timeoutMs: 4000 });
+      return new Link(lan, id);
+    } catch (err) {
+      log(`cannot connect: ${message(err)}`);
+      throw new AppError("unreachable");
+    }
   }
 
   async raw(data: Uint8Array) {

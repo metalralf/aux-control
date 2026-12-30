@@ -173,6 +173,8 @@ describe("control", () => {
   test("needs an address and access", async () => {
     const lan = fakeLan([new FakeUnit()], clock);
     await expect(exchange(lan, known({ host: null }))).rejects.toThrow("unseen");
+    // The words of the phone itself would stay untranslated.
+    await expect(exchange(lan, known({ host: "192.168.1.9" }))).rejects.toThrow(/^unreachable$/);
     await expect(exchange(lan, known({ access: undefined }))).rejects.toThrow("notConnected");
     await expect(exchange(lan, known({ access: { secret: "00", counted: false, reversed: false } }))).rejects.toThrow(
       "noAnswer",

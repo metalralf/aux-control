@@ -93,6 +93,13 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 adb shell ip -4 addr | grep inet
+# The network of the emulator leads other addresses to this machine too, but only for datagrams.
+adb root
+timeout 60 adb wait-for-device
+adb shell iptables -I OUTPUT -p udp --dport 12414 ! -d 10.0.2.2 -j DROP
+adb unroot
+sleep 2
+timeout 60 adb wait-for-device
 adb install -r "$apk"
 if adb shell run-as "$app" true 2>/dev/null; then fail "the app is open to a debugger"; fi
 adb shell am start -W -n "$app/.MainActivity"
@@ -101,18 +108,8 @@ picture start
 tap "^Add an air conditioner"
 wait_for "Search the network"
 picture devices
-# The emulator is slow after the start and now and then drops a tap: then the search never begins.
-for turn in 1 2 3 4; do
-  tap "Search the network"
-  for _ in $(seq 1 8); do
-    if [ -n "$(spot '^Add 10\.0\.2\.2|^Found no unit|not on Wi-Fi')" ]; then break; fi
-    sleep 1
-  done
-  if [ -n "$(spot '^Add 10\.0\.2\.2')" ]; then break; fi
-  echo "search $turn found nothing, the screen says:"
-  words | grep -iE "found|wi-fi|network|error" || true
-done
-tap "^Add 10\.0\.2\.2"
+tap "Search the network"
+tap "^Add 10\.0\.2\.2" 60
 wait_for "Room: 25°" 60
 picture unit
 tap "^Heat"
