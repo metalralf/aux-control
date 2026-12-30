@@ -53,12 +53,12 @@ nav a+a{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px #6f9ab8}
 .cmd button{min-height:44px;padding:0 16px;border:0;border-radius:9px;background:var(--line);color:var(--ink);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
 </style>
 <section id="iphone">
-<h2>iPhone: egy fájl az a-Shell mini appban</h2>
-<p>Az a-Shell mini ingyenes App Store-os app, amely a telefonon futtatja a <code>klima.py</code> fájlt. Nem jár le, és nem kell hozzá Mac vagy fejlesztői fiók.</p>
+<h2>iPhone: egy parancs az a-Shell mini appban</h2>
+<p>Az a-Shell mini ingyenes App Store-os app, amelyben a klímavezérlő magán a telefonon fut. Nem jár le, és nem kell hozzá Mac vagy fejlesztői fiók.</p>
 <ol>
 <li><div><h3>Telepítsd az a-Shell minit</h3><p><a href="https://apps.apple.com/app/a-shell-mini/id1543537943">Megnyitás az App Store-ban</a>. Indítsd el egyszer, hogy létrejöjjön a mappája.</p></div></li>
-<li><div><h3>Tedd a helyére a klima.py fájlt</h3><p>A <a href="https://github.com/metalralf/aux-control/releases/latest">legfrissebb kiadásból</a> tölthető le, ha hozzáférsz a repóhoz. Ha nem, kérd el attól, akitől ezt az oldalt kaptad. A Fájlok appban ide mentsd: Az iPhone-on, a-Shell mini.</p></div></li>
-<li><div><h3>Indítsd el az a-Shellben</h3><p>Az első indítás telepíti is. Utána már elég annyi, hogy <code>klima</code>.</p><div class="cmd"><code>python klima.py</code><button type="button">Másolás</button></div></div></li>
+<li><div><h3>Illeszd be ezt az a-Shellbe</h3><p>Letölti és telepíti a klímavezérlőt. Frissíteni is ugyanezzel lehet, a hozzáadott klímák megmaradnak.</p><div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh</code><button type="button">Másolás</button></div></div></li>
+<li><div><h3>Indítsd el</h3><p>Később is elég ennyi.</p><div class="cmd"><code>klima</code><button type="button">Másolás</button></div></div></li>
 <li><div><h3>Engedd a helyi hálózatot</h3><p>Enélkül az app nem éri el a klímát. Később itt kapcsolható: Beállítások, Adatvédelem és biztonság, Helyi hálózat.</p></div></li>
 <li><div><h3>Vedd át a klímákat</h3><p>Az Android appban: Eszközök, Kód másolása. A kapott kódot az iPhone-on az Eszközök fülön illeszd be. Aki megkapja a kódot és a wifin van, vezérelheti a klímát, ezért ne tedd ki sehova.</p></div></li>
 </ol>
@@ -117,6 +117,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px;padding
 <h2>Ha elakadsz</h2>
 <details open><summary>„A klíma nem látszik a hálózaton”</summary><p>Nézd meg, hogy a telefon az otthoni wifin van-e, nem mobilneten vagy VPN-en. iPhone-on ellenőrizd az a-Shell mini helyi hálózati engedélyét is.</p></details>
 <details open><summary>Az iPhone-on üres vagy nem válaszol az oldal</summary><p>Az iOS leállítja a háttérben lévő a-Shellt. Várj pár másodpercet, vagy az a-Shellben nyomj Entert. Ha az sem segít, zárd be az appot, és írd be újra: <code>klima</code>.</p></details>
+<details open><summary>Frissítés után is a régi felület látszik</summary><p>A régi még fut. Az a-Shellben írj be egy q betűt, nyomj Entert, aztán indítsd újra: <code>klima</code>.</p></details>
 <details open><summary>„A klíma nem adja ki a kódját”</summary><p>Van olyan klíma, amelyik csak párosításkor adja ki. Vedd át kóddal az Android appból.</p></details>
 <details open><summary>Egy kapcsoló visszaugrik</summary><p>Azt a funkciót a klíma nem ismeri, vagy az adott üzemmódban nem engedi.</p></details>
 <details open><summary>Nincs AC-XXXX hálózat</summary><p>A wifi reset nem sikerült, vagy nincs wifi modul a klímában. Reseteld újra, és figyeld a sípolást.</p></details>

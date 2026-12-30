@@ -18,8 +18,8 @@ Képes útmutató: `docs/index.html` (töltsd le, és nyisd meg böngészőben).
 Egyetlen Python-fájl, amely a telefonon futtatja a felületet is, és közvetlenül beszél a klímával. Nem jár le, nem kell hozzá fejlesztői fiók.
 
 1. Telepítsd az App Store-ból az ingyenes **a-Shell mini** appot, és indítsd el egyszer.
-2. A Releases oldalról töltsd le a `klima.py` fájlt, és a Fájlok appban tedd az a-Shell mini mappájába.
-3. Az a-Shellben: `python klima.py`. Később elég: `klima`.
+2. Az a-Shellben: `curl -fsSL https://raw.githubusercontent.com/metalralf/aux-control/main/iphone/install.sh | sh`
+3. Indítás: `klima`. Frissíteni a 2. lépés parancsával lehet.
 4. Eszközök → illeszd be az Android appból másolt kódot. Engedd a helyi hálózatot.
 
 Parancsok a Parancsok (Shortcuts) apphoz: `klima be`, `klima ki`, `klima valt`, `klima hutes 23`, `klima futes 22 Nappali`, `klima allapot`.
