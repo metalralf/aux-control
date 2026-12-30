@@ -42,7 +42,7 @@ export function App() {
 
   useEffect(() => {
     SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
-    load();
+    void load();
     return onLoggedOut(() => setLogin(true));
   }, []);
 
@@ -64,7 +64,7 @@ export function App() {
           <LoginView
             onDone={() => {
               setLogin(false);
-              load();
+              void load();
             }}
           />
         </Box>

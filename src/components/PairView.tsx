@@ -41,7 +41,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
       (i) => setCanJoin(i.canJoin),
       () => {},
     );
-    fillSsid(false);
+    void fillSsid(false);
   }, []);
 
   /** Fills in the name of the current Wi-Fi; asks for the permission only on a tap. */
@@ -137,7 +137,7 @@ export function PairView({ onDone, onDemo }: { onDone: (mac: string) => void; on
             component="form"
             onSubmit={(e: Event) => {
               e.preventDefault();
-              startPair();
+              void startPair();
             }}
             sx={{ display: "grid", gap: 1.5 }}
           >

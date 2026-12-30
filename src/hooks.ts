@@ -44,7 +44,7 @@ export function useUnit(mac: string) {
   useEffect(() => {
     alive.current = true;
     const poll = () => document.visibilityState === "visible" && run();
-    poll();
+    void poll();
     const timer = setInterval(poll, POLL);
     document.addEventListener("visibilitychange", poll);
     return () => {
@@ -57,7 +57,7 @@ export function useUnit(mac: string) {
   const send = (change: Partial<AcState>) => {
     setState((s) => s && { ...s, ...change });
     waiting.current = { ...waiting.current, ...change };
-    run();
+    void run();
   };
   return { state, error, busy, send, retry: run };
 }

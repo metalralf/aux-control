@@ -56,7 +56,7 @@ bun run check          # Biome, típusok, build, tesztek
 bun run test:mutation  # Stryker, pár perc
 ```
 
-**Minőségkapu:** kiadás csak akkor készül, ha a Biome, a típusellenőrzés, a tesztek, a lefedettség és a mutációs teszt (legalább 80%) is átment. A SonarQube Cloud akkor fut, ha a repóban van `SONAR_TOKEN` secret.
+**Minőségkapu:** kiadás csak akkor készül, ha a Biome, a típusellenőrzés, a tesztek, a lefedettség és a mutációs teszt (legalább 80%) is átment. A SonarQube Community Build egy eldobható konténerben fut, fiók nélkül; az eredménye az Actions-futás összefoglalójában van. Saját gépen, Dockerrel: `bun run test:coverage && bun run sonar --keep`.
 
 Capacitor-szinkronhoz Node 24 kell: `bun run sync`.
 

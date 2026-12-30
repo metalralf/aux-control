@@ -207,7 +207,7 @@ describe("answers that do not fit", () => {
     "a bad network name is refused before the phone leaves its Wi-Fi",
     clocked(async (clock) => {
       const lan = fakeLan([new FakeUnit()], clock);
-      expect(pair(lan, "", "x", () => {})).rejects.toThrow("Hibás wifi név");
+      await expect(pair(lan, "", "x", () => {})).rejects.toThrow("Hibás wifi név");
       expect(lan.calls).toEqual([]);
     }),
   );

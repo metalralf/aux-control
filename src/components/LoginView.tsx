@@ -22,7 +22,7 @@ export function LoginView({ onDone }: { onDone: () => void }) {
       component="form"
       onSubmit={(e: Event) => {
         e.preventDefault();
-        login();
+        void login();
       }}
       sx={{ maxWidth: 360, mx: "auto", pt: 10, display: "grid", gap: 2, justifyItems: "stretch" }}
     >

@@ -9,7 +9,7 @@ export function LogView() {
   useEffect(() => {
     if (!isWeb) return onLog(() => setText(logText()));
     const load = () => api<string>("log").then(setText, () => {});
-    load();
+    void load();
     const timer = setInterval(load, 3000);
     return () => clearInterval(timer);
   }, []);

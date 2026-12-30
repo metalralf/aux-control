@@ -47,7 +47,7 @@ export function legacySetup(ssid: string, password: string): Uint8Array {
 export class Legacy {
   private key = KEY;
   private id: Uint8Array = new Uint8Array(4);
-  private count = Math.floor(Math.random() * 0xffff);
+  private count = crypto.getRandomValues(new Uint16Array(1))[0];
 
   constructor(
     private lan: Lan,

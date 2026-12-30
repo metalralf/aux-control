@@ -8,7 +8,7 @@ import { log } from "./log";
 import { type AcState, isAnswer, parseRoom, parseSettings, SENSOR, SETTINGS, writeFrame } from "./state";
 
 const HELLO_PORT = 12414;
-const AP_HOST = "192.168.10.1";
+const AP_HOST = "192.168.10.1"; // NOSONAR: the fixed address of every unit on its own hotspot
 
 export type Unit = {
   mac: string;

@@ -14,7 +14,7 @@
     "server:build": "bun build server/index.ts --target=bun --outfile=build/server.js",
     "test:coverage": "bun test --coverage",
     "test:mutation": "stryker run",
-    "check": "bun run lint && bun run build && bun run test:coverage && python3 iphone/test_klima.py",
+    "check": "bun run lint && bun run build && bun run test:coverage && python3 -m unittest discover -s iphone",
     "sonar": "bun scripts/sonar.ts"
   },
   "dependencies": {

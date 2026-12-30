@@ -48,7 +48,7 @@ export function ShareView() {
           sx={{ display: "flex", gap: 1 }}
           onSubmit={(e: Event) => {
             e.preventDefault();
-            take();
+            void take();
           }}
         >
           <TextField

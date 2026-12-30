@@ -92,7 +92,7 @@ def _round_keys(key):
             w[0] ^= rcon
             rcon = _mul(rcon, 2)
         words.append([a ^ b for a, b in zip(words[-4], w)])
-    return [sum(words[i : i + 4], []) for i in range(0, 44, 4)]
+    return [[b for w in words[i : i + 4] for b in w] for i in range(0, 44, 4)]
 
 
 def _mix(s, m):
@@ -921,7 +921,7 @@ def install():
         return
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(here, target)
-    os.chmod(target, 0o755)
+    os.chmod(target, 0o700)
     print("Telepítve. Legközelebb elég ennyi: klima")
 
 

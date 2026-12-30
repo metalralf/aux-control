@@ -30,8 +30,8 @@ jobs:
           pipx run ruff==0.16.9 format --check iphone
       - name: Python tests with coverage
         run: |
-          pipx run coverage run iphone/test_klima.py
-          pipx run coverage report --fail-under=50
+          pipx run coverage run -m unittest discover -s iphone
+          pipx run coverage report --fail-under=80
 
   sonar:
     name: SonarQube Community Build
@@ -49,7 +49,7 @@ jobs:
       - name: Coverage reports
         run: |
           bun run test:coverage
-          pipx run coverage run iphone/test_klima.py
+          pipx run coverage run -m unittest discover -s iphone
           pipx run coverage xml
       - run: bun run sonar
 
