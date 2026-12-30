@@ -724,6 +724,10 @@ class Klima:
             return None
         if name == "import":
             for u in from_share_code(str(b.get("code"))):
+                old = self.find(u["mac"])
+                # The shared name comes along, unless nobody has given it one.
+                if old and not re.fullmatch(r"Klíma( \d+)?", u["name"]):
+                    old["name"] = u["name"]
                 self.keep(u)
             return None
         if name == "rename":

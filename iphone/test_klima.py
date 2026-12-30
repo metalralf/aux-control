@@ -62,9 +62,11 @@ class App(unittest.TestCase):
     def test_share_code_and_names(self):
         self.klima.api("import", {"code": share([UNIT])})
         self.klima.api("rename", {"mac": UNIT["mac"], "name": "Háló"})
-        self.klima.api("import", {"code": "Szia\n" + share([UNIT])})
+        self.klima.api("import", {"code": "Szia\n" + share([{**UNIT, "name": "Klíma 2"}])})
         self.assertEqual(self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Háló", "host": "127.0.0.1", "kind": "aplus"}])
-        self.assertEqual(k.Klima(self.klima.path).find(UNIT["mac"])["passcode"], "3031")
+        self.klima.api("import", {"code": share([{**UNIT, "name": "Konyha"}])})
+        kept = k.Klima(self.klima.path).find(UNIT["mac"])
+        self.assertEqual((kept["name"], kept["passcode"]), ("Konyha", "3031"))
         self.assertEqual(k.from_share_code(share([UNIT]).replace("AUX1", "aux1"))[0]["mac"], UNIT["mac"])
         for bad in ("", "AUX1:", "AUX1:e30=", share([{"mac": "x"}])):
             self.assertRaises(k.KlimaError, k.from_share_code, bad)

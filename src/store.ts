@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, isWeb } from "./backend";
 import type { Unit } from "./lib/ac";
 import { DEMO } from "./lib/demo";
-import { firstFreeName } from "./lib/names";
+import { firstFreeName, mergedName } from "./lib/names";
 import { fromShareCode } from "./lib/share";
 
 const KEY = "units";
@@ -48,14 +48,14 @@ export async function removeUnit(mac: string) {
   await save(units.filter((u) => u.mac !== mac));
 }
 
-/** Takes over the units of a shared code; a name given here stays. Returns the names. */
+/** Takes over the units of a shared code with their names. Returns the names. */
 export async function takeUnits(code: string): Promise<string[]> {
   const got = fromShareCode(code);
   if (isWeb) {
     await api("import", { code });
     await loadUnits();
   } else {
-    for (const u of got) await keepUnit({ ...u, name: findUnit(u.mac)?.name ?? u.name });
+    for (const u of got) await keepUnit({ ...u, name: mergedName(u.name, findUnit(u.mac)?.name) });
   }
   return got.map((u) => findUnit(u.mac)?.name ?? u.name);
 }

@@ -1,9 +1,10 @@
 import { Delete, Edit } from "@mui/icons-material";
-import { Box, Button, Card, CardContent, IconButton, TextField, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, IconButton, Typography } from "@mui/material";
 import { useState } from "preact/hooks";
 import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
-import { keepUnit, removeUnit, renameUnit, useUnits } from "../store";
+import { keepUnit, removeUnit, useUnits } from "../store";
+import { NameEditor } from "./NameEditor";
 
 const where = (u: Unit) =>
   u.kind === "demo" ? "Csak bemutató, nem valódi" : (u.host ?? "Még nem látszik a hálózaton");
@@ -16,29 +17,8 @@ function remove(u: Unit) {
 }
 
 function Row({ unit }: { unit: Unit }) {
-  const [draft, setDraft] = useState<string | null>(null);
-
-  function save() {
-    if (draft?.trim()) renameUnit(unit.mac, draft.trim()).catch((err: Error) => alert(err.message));
-    setDraft(null);
-  }
-
-  if (draft !== null) {
-    return (
-      <Box sx={{ display: "flex", gap: 1 }}>
-        <TextField
-          size="small"
-          fullWidth
-          autoFocus
-          value={draft}
-          slotProps={{ htmlInput: { "aria-label": "A klíma neve", maxLength: 40 } }}
-          onChange={(e: unknown) => setDraft((e as { target: { value: string } }).target.value)}
-          onKeyDown={(e: { key: string }) => e.key === "Enter" && save()}
-        />
-        <Button onClick={save}>Kész</Button>
-      </Box>
-    );
-  }
+  const [editing, setEditing] = useState(false);
+  if (editing) return <NameEditor unit={unit} onDone={() => setEditing(false)} />;
   return (
     <Box sx={{ display: "flex", alignItems: "center" }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -49,7 +29,7 @@ function Row({ unit }: { unit: Unit }) {
           {where(unit)}
         </Typography>
       </Box>
-      <IconButton aria-label={`${unit.name} átnevezése`} onClick={() => setDraft(unit.name)}>
+      <IconButton aria-label={`${unit.name} átnevezése`} onClick={() => setEditing(true)}>
         <Edit />
       </IconButton>
       <IconButton aria-label={`${unit.name} törlése`} color="error" onClick={() => remove(unit)}>

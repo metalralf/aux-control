@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
+import { mergedName } from "../lib/names";
 import { fromShareCode, toShareCode } from "../lib/share";
 
 const unit: Unit = {
@@ -21,6 +22,12 @@ test("survives the line breaks of a message", () => {
 });
 test("does not mind a keyboard that changed the first letters", () => {
   expect(fromShareCode(toShareCode([unit]).replace("AUX1", "aux1"))).toEqual([unit]);
+});
+test("a given name comes along, a default one does not replace it", () => {
+  expect(mergedName("Konyha", "Klíma 2")).toBe("Konyha");
+  expect(mergedName("Konyha", "Háló")).toBe("Konyha");
+  expect(mergedName("Klíma 2", "Háló")).toBe("Háló");
+  expect(mergedName("Klíma 2")).toBe("Klíma 2");
 });
 test("refuses anything else", () => {
   for (const bad of ["", "AUX1:", "AUX1:e30=", "hello", `AUX1:${btoa('[{"mac":"x","name":"a","kind":"aplus"}]')}`]) {

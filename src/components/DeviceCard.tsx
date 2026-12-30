@@ -1,4 +1,4 @@
-import { ExpandMore, PowerSettingsNew } from "@mui/icons-material";
+import { Edit, ExpandMore, PowerSettingsNew } from "@mui/icons-material";
 import {
   Alert,
   alpha,
@@ -13,62 +13,81 @@ import {
   Skeleton,
   Typography,
 } from "@mui/material";
+import { useState } from "preact/hooks";
 import { useUnit } from "../hooks";
 import type { Unit } from "../lib/ac";
 import { MODE_COLORS } from "../theme";
 import { DeviceControls, MODE_NAMES } from "./DeviceControls";
+import { NameEditor } from "./NameEditor";
 
 /** `onToggle` is missing when this is the only unit: its card then stays open. */
 export function DeviceCard({ unit, open, onToggle }: { unit: Unit; open: boolean; onToggle?: () => void }) {
   const { state, error, busy, send, retry } = useUnit(unit.mac);
+  const [editing, setEditing] = useState(false);
   const on = !!state?.power;
   const accent = state ? MODE_COLORS[state.mode] : MODE_COLORS.auto;
 
   return (
     <Card data-unit={unit.mac} sx={{ mb: 2, borderColor: (th) => (on ? alpha(accent, 0.4) : th.palette.divider) }}>
       <CardContent>
-        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", alignItems: "center", gap: 1.5 }}>
-          <ButtonBase
-            data-tour="header"
-            disabled={!onToggle}
-            onClick={onToggle}
-            aria-expanded={open}
-            sx={{ display: "flex", gap: 1, textAlign: "left", borderRadius: 2, minHeight: 52 }}
-          >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="h6" noWrap>
-                {unit.name}
-              </Typography>
-              {state && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mt: 0.5 }}>
-                  <Chip
-                    size="small"
-                    label={on ? `${MODE_NAMES[state.mode]} ${state.targetTemperature.toLocaleString("hu")}°` : "Ki"}
-                    sx={{
-                      height: 22,
-                      fontWeight: 700,
-                      color: on ? accent : "text.secondary",
-                      bgcolor: alpha(accent, 0.14),
-                    }}
-                  />
-                  <Typography variant="body2" color="text.secondary" noWrap>
-                    {state.currentTemperature === null
-                      ? "Szoba: --"
-                      : `Szoba: ${state.currentTemperature.toLocaleString("hu")}°`}
-                  </Typography>
-                </Box>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: open && !editing ? "minmax(0,1fr) auto auto" : "minmax(0,1fr) auto",
+            alignItems: "center",
+            gap: 1,
+          }}
+        >
+          {editing ? (
+            <NameEditor unit={unit} onDone={() => setEditing(false)} />
+          ) : (
+            <ButtonBase
+              data-tour="header"
+              disabled={!onToggle}
+              onClick={onToggle}
+              aria-expanded={open}
+              sx={{ display: "flex", gap: 1, textAlign: "left", borderRadius: 2, minHeight: 52 }}
+            >
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="h6" noWrap>
+                  {unit.name}
+                </Typography>
+                {state && (
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mt: 0.5 }}>
+                    <Chip
+                      size="small"
+                      label={on ? `${MODE_NAMES[state.mode]} ${state.targetTemperature.toLocaleString("hu")}°` : "Ki"}
+                      sx={{
+                        height: 22,
+                        fontWeight: 700,
+                        color: on ? accent : "text.secondary",
+                        bgcolor: alpha(accent, 0.14),
+                      }}
+                    />
+                    <Typography variant="body2" color="text.secondary" noWrap>
+                      {state.currentTemperature === null
+                        ? "Szoba: --"
+                        : `Szoba: ${state.currentTemperature.toLocaleString("hu")}°`}
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+              {onToggle && (
+                <ExpandMore
+                  sx={{
+                    color: "text.secondary",
+                    transform: open ? "rotate(180deg)" : "none",
+                    transition: "transform .2s",
+                  }}
+                />
               )}
-            </Box>
-            {onToggle && (
-              <ExpandMore
-                sx={{
-                  color: "text.secondary",
-                  transform: open ? "rotate(180deg)" : "none",
-                  transition: "transform .2s",
-                }}
-              />
-            )}
-          </ButtonBase>
+            </ButtonBase>
+          )}
+          {open && !editing && (
+            <IconButton aria-label={`${unit.name} átnevezése`} onClick={() => setEditing(true)}>
+              <Edit />
+            </IconButton>
+          )}
           <IconButton
             data-tour="power"
             aria-label={`${unit.name}: ${on ? "kikapcsolás" : "bekapcsolás"}`}

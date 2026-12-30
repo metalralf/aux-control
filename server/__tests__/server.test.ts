@@ -31,11 +31,13 @@ test("takes over, renames and removes a unit, and never shows the passcode", asy
   const { cookie } = await call("login", { password: "correct horse" });
   await call("import", { code: toShareCode([unit]) }, cookie);
   await call("rename", { mac: unit.mac, name: "Háló" }, cookie);
-  await call("import", { code: toShareCode([unit]) }, cookie);
+  await call("import", { code: toShareCode([{ ...unit, name: "Klíma 2" }]) }, cookie);
   const { result } = await call("units", {}, cookie);
   expect(result).toEqual([{ mac: unit.mac, name: "Háló", host: unit.host, kind: "aplus" }]);
   expect(JSON.parse(readFileSync(file, "utf8")).units[0].passcode).toBe("3031");
   expect(statSync(file).mode & 0o777).toBe(0o600);
+  await call("import", { code: toShareCode([{ ...unit, name: "Konyha" }]) }, cookie);
+  expect((await call("units", {}, cookie)).result[0].name).toBe("Konyha");
   await call("remove", { mac: unit.mac }, cookie);
   expect((await call("units", {}, cookie)).result).toEqual([]);
 });

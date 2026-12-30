@@ -5,7 +5,7 @@ import { discover, type Found, type Unit } from "../src/lib/ac";
 import { addFound, control, type Store } from "../src/lib/control";
 import type { Lan } from "../src/lib/lan";
 import { logText } from "../src/lib/log";
-import { firstFreeName } from "../src/lib/names";
+import { firstFreeName, mergedName } from "../src/lib/names";
 import { fromShareCode } from "../src/lib/share";
 import { type AcState, FANS, MODES } from "../src/lib/state";
 
@@ -110,7 +110,11 @@ export function createApp({ lan, password, file, dist }: Options) {
       await queued(f.mac, () => addFound(lan, store, f));
     },
     async import(b) {
-      for (const u of fromShareCode(text(b.code))) await store.keep(u);
+      for (const u of fromShareCode(text(b.code))) {
+        const old = store.find(u.mac);
+        if (old) old.name = mergedName(u.name, old.name);
+        await store.keep(u);
+      }
     },
     rename(b) {
       const unit = data.units.find((u) => u.mac === b.mac);
