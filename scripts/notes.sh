@@ -4,8 +4,8 @@ set -euo pipefail
 last=$(git describe --tags --abbrev=0 --match 'v0.1.*' 2>/dev/null || true)
 echo "## What changed"
 echo
-# Without an earlier release there is nothing to compare with: the latest two changes are shown.
-if [ -n "$last" ]; then range=("$last..HEAD"); else range=(-n 2 HEAD); fi
+# Without an earlier release there is nothing to compare with: the latest three changes are shown.
+if [ -n "$last" ]; then range=("$last..HEAD"); else range=(-n 3 HEAD); fi
 git log --reverse --format='### %s%n%n%b' "${range[@]}"
 cat <<EOF
 ## Install

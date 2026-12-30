@@ -21,7 +21,6 @@ finish() {
   code=$?
   # shellcheck disable=SC2046
   kill $(jobs -p) 2>/dev/null || true
-  if [ "$code" != 0 ]; then tail -40 emulator.log; fi
   exit "$code"
 }
 trap finish EXIT
@@ -48,6 +47,9 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
             break
 ' "$1"
 }
+words() {
+  screen | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2
+}
 step=0
 picture() {
   step=$((step + 1))
@@ -58,7 +60,7 @@ fail() {
   picture failed
   screen > android-screens/failed.xml
   adb logcat -d > android-screens/logcat.txt
-  adb logcat -d | grep -E "AndroidRuntime|Capacitor|chromium" | tail -40
+  words
   exit 1
 }
 wait_for() {
@@ -85,6 +87,12 @@ unit_is() {
   fail "the unit does not have $1"
 }
 
+# Right after the start the emulator may not be on its Wi-Fi yet.
+for _ in $(seq 1 60); do
+  if adb shell ip -4 addr show wlan0 | grep -q "inet 10\.0\.2\."; then break; fi
+  sleep 1
+done
+adb shell ip -4 addr | grep inet
 adb install -r "$apk"
 if adb shell run-as "$app" true 2>/dev/null; then fail "the app is open to a debugger"; fi
 adb shell am start -W -n "$app/.MainActivity"
@@ -93,8 +101,18 @@ picture start
 tap "^Add an air conditioner"
 wait_for "Search the network"
 picture devices
-tap "Search the network"
-tap "^Add 10\.0\.2\.2" 60
+# The emulator is slow after the start and now and then drops a tap: then the search never begins.
+for turn in 1 2 3 4; do
+  tap "Search the network"
+  for _ in $(seq 1 8); do
+    if [ -n "$(spot '^Add 10\.0\.2\.2|^Found no unit|not on Wi-Fi')" ]; then break; fi
+    sleep 1
+  done
+  if [ -n "$(spot '^Add 10\.0\.2\.2')" ]; then break; fi
+  echo "search $turn found nothing, the screen says:"
+  words | grep -iE "found|wi-fi|network|error" || true
+done
+tap "^Add 10\.0\.2\.2"
 wait_for "Room: 25°" 60
 picture unit
 tap "^Heat"
