@@ -13,3 +13,9 @@ reports/
 .ruff_cache/
 .coverage
 coverage.xml
+test-results
+playwright-report
+android-screens
+emulator.log
+release
+notes.md

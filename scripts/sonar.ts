@@ -41,7 +41,7 @@ async function api<T = Record<string, never>>(path: string, body?: Record<string
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`${path.split("?")[0]}: ${response.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : {};
+  return JSON.parse(text || "{}");
 }
 
 async function start() {

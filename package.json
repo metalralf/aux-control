@@ -8,17 +8,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && tsc -p server && vite build",
-    "test": "bun test",
-    "lint": "biome ci --error-on-warnings src/ server/ scripts/",
-    "lint:fix": "biome check --write src/ server/",
+    "build": "bun run typecheck && vite build",
+    "test": "bun test src server",
+    "lint": "biome ci --error-on-warnings .",
+    "lint:fix": "biome check --write .",
     "sync": "cap sync",
     "server": "bun server/index.ts",
     "server:build": "bun build server/index.ts --target=bun --outfile=build/server.js",
-    "test:coverage": "bun test --coverage",
+    "test:coverage": "bun test src server --coverage",
     "test:mutation": "stryker run",
     "check": "bun run lint && bun run build && bun run test:coverage && python3 -m unittest discover -s iphone",
-    "sonar": "bun scripts/sonar.ts"
+    "sonar": "bun scripts/sonar.ts",
+    "test:e2e": "bun run server:build && python3 iphone/build.py && playwright test",
+    "typecheck": "tsc && tsc -p server && tsc -p src/__tests__ && tsc -p e2e"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
@@ -37,11 +39,20 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@capacitor/cli": "^9.2.1",
+    "@playwright/test": "1.63.0",
     "@preact/preset-vite": "^2.10.6",
     "@sonar/scan": "^5.1.0",
     "@stryker-mutator/core": "^10.3.0",
     "bun-types": "^1.5.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "axios": "^1.22.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0",
+    "minimatch": "^11.0.31",
+    "node-forge": "^1.5.0",
+    "qs": "^6.16.1"
   }
 }

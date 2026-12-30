@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "command",
   "commandRunner": {
-    "command": "bun test --bail"
+    "command": "bun test src server --bail"
   },
   "mutate": [
     "src/lib/*.ts",
@@ -33,7 +33,7 @@
   "thresholds": {
     "high": 90,
     "low": 85,
-    "break": 80
+    "break": 84
   },
   "mutator": {
     "excludedMutations": [

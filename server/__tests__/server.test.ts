@@ -21,7 +21,13 @@ async function call(name: string, body: unknown, cookie = "") {
   const r = await app(new Request(`http://x/api/${name}`, { method: "POST", headers, body: JSON.stringify(body) }));
   return { status: r.status, cookie: r.headers.get("set-cookie")?.split(";")[0] ?? "", ...(await r.json()) };
 }
-const unit = { mac: "aabbccddeeff", name: "Nappali", host: "192.168.1.50", kind: "aplus", passcode: "3031" } as const;
+const unit = {
+  mac: "aabbccddeeff",
+  name: "Living room",
+  host: "192.168.1.50",
+  kind: "aplus",
+  passcode: "3031",
+} as const;
 
 test("nothing works without the password", async () => {
   expect((await call("units", {})).status).toBe(401);
@@ -38,8 +44,8 @@ test("takes over, renames and removes a unit, and never shows the passcode", asy
   expect(result).toEqual([{ mac: unit.mac, name: "Bedroom", host: unit.host, kind: "aplus" }]);
   expect(JSON.parse(readFileSync(file, "utf8")).units[0].passcode).toBe("3031");
   expect(statSync(file).mode & 0o777).toBe(0o600);
-  await call("import", { code: toShareCode([{ ...unit, name: "Konyha" }]) }, cookie);
-  expect((await call("units", {}, cookie)).result[0].name).toBe("Konyha");
+  await call("import", { code: toShareCode([{ ...unit, name: "Kitchen" }]) }, cookie);
+  expect((await call("units", {}, cookie)).result[0].name).toBe("Kitchen");
   await call("remove", { mac: unit.mac }, cookie);
   expect((await call("units", {}, cookie)).result).toEqual([]);
 });
@@ -50,6 +56,8 @@ test("refuses a form post and files outside the app", async () => {
   for (const p of ["/data/%2e%2e/%2e%2e/etc/passwd", "/..%2f..%2fetc/passwd"]) {
     expect((await app(new Request(`http://x${p}`))).status).toBe(404);
   }
+  for (const p of ["/%", "/%00", "/nothing"]) expect((await app(new Request(`http://x${p}`))).status).toBe(404);
+  expect((await app(new Request("http://x/", { method: "PUT" }))).status).toBe(405);
 });
 
 test("lets through only known settings", () => {
@@ -136,4 +144,50 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
 test("slows down guessing", async () => {
   for (let i = 0; i < 10; i++) await call("login", { password: `x${i}` });
   expect((await call("login", { password: "correct horse" })).status).toBe(429);
+});
+
+test("every answer keeps other pages out", async () => {
+  const post = { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
+  for (const request of [["/"], ["/nothing"], ["/health"], ["/", { method: "PUT" }], ["/api/units", post]] as const) {
+    const { headers } = await app(new Request(`http://x${request[0]}`, request[1]));
+    const policy = headers.get("content-security-policy") ?? "";
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("script-src 'self';");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+  }
+  expect((await app(new Request("http://x/api/units", post))).headers.get("cache-control")).toBe("no-store");
+});
+
+test("behind HTTPS the session stays on HTTPS", async () => {
+  const own = createApp({ lan, password: "correct horse", file: join(dir, "d.json"), dist: dir });
+  const login = async (proto: string) => {
+    const headers = { "Content-Type": "application/json", "X-Forwarded-Proto": proto };
+    const body = JSON.stringify({ password: "correct horse" });
+    return (await own(new Request("http://x/api/login", { method: "POST", headers, body }))).headers.get("set-cookie");
+  };
+  expect(await login("https")).toMatch(/HttpOnly; SameSite=Strict.*; Secure$/);
+  expect(await login("http")).not.toContain("Secure");
+});
+
+test("guessing the password is slowed down", async () => {
+  const own = createApp({ lan, password: "correct horse", file: join(dir, "c.json"), dist: dir });
+  const login = async (password: unknown) => {
+    const headers = { "Content-Type": "application/json" };
+    return (
+      await own(new Request("http://x/api/login", { method: "POST", headers, body: JSON.stringify({ password }) }))
+    ).status;
+  };
+  for (let i = 0; i < 10; i++) expect(await login(i % 2 ? "wrong" : { length: 13 })).toBe(401);
+  expect(await login("correct horse")).toBe(429);
+});
+
+test("says so when a unit cannot be reached", async () => {
+  await expect(lan.tcpOpen({ host: "127.0.0.1", port: 1, timeoutMs: 500 })).rejects.toThrow();
+  expect(await lan.tcpRead({ id: 999, timeoutMs: 10 })).toEqual({ data: "", closed: true });
+  await expect(lan.tcpWrite({ id: 999, data: "" })).rejects.toThrow("noAnswer");
+  await expect(lan.joinAp({ prefix: "AC-", timeoutMs: 1 })).rejects.toThrow("noAction");
+  expect(await lan.ssid({ ask: true })).toEqual({});
+  await lan.prepare();
+  await lan.leaveAp();
 });

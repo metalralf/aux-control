@@ -2,6 +2,15 @@ line-length = 130
 target-version = "py313"
 
 [lint]
-select = ["E", "F", "W", "B", "UP", "I"]
-# CBC pairs blocks of one length on purpose; the last may be shorter.
-ignore = ["B905"]
+select = ["E", "F", "W", "B", "UP", "I", "S", "C4", "C90", "SIM", "RET", "PIE", "PL", "RUF", "TRY", "ANN", "BLE", "ERA", "PERF", "ASYNC", "DTZ", "ISC", "G", "LOG", "Q", "T10", "FURB"]
+ignore = [
+  "B905", # CBC pairs blocks of one length on purpose; the last may be shorter
+  "PLR", "TRY003", "TRY300", "TRY301", # matters of taste
+  "S310", "S603", "S607", # it opens only its own address, and runs only the commands of a-Shell
+]
+
+[lint.mccabe]
+max-complexity = 20
+
+[lint.per-file-ignores]
+"test_*.py" = ["ANN", "C408", "S"]

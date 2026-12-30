@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "bun-types"
+    ],
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": [
+    ".",
+    "../playwright.config.ts",
+    "../scripts",
+    "../vite.config.ts"
+  ],
+  "exclude": []
+}

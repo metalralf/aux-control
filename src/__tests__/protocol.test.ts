@@ -42,12 +42,12 @@ describe("setup", () => {
   test("carries the network name and password as length-prefixed fields", () => {
     const m = unpack(setupMessage("Otthon", "titok", 1));
     expect(m?.kind).toBe(1);
-    expect(hex(m?.payload.slice(0, 14))).toBe(`06${hex(utf8("Otthon"))}05${hex(utf8("titok"))}00`);
+    expect(hex(m?.payload.slice(0, 14) ?? new Uint8Array())).toBe(`06${hex(utf8("Otthon"))}05${hex(utf8("titok"))}00`);
   });
   test("counts bytes, not letters", () => expect(() => setupMessage("ő".repeat(17), "x", 1)).toThrow());
   test("reads the MAC and the passcode", () => {
     const got = readSetupReply(unhex(`000006aabbccddeeff0a${hex(utf8("0123456789"))}`));
-    expect(hex(got?.mac)).toBe("aabbccddeeff");
+    expect(hex(got?.mac ?? new Uint8Array())).toBe("aabbccddeeff");
     expect(got?.passcode).toEqual(utf8("0123456789"));
     expect(readSetupReply(unhex("000006aabbccddeeff00"))?.passcode).toBeNull();
   });

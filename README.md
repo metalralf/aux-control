@@ -71,12 +71,21 @@ Capacitor, Preact, MUI, TypeScript and Bun. [`AGENTS.md`](AGENTS.md) describes t
 bun install
 bun run dev
 bun run check          # Biome, types, build, tests
+bun run test:e2e       # the server and the iPhone script in a browser
 bun run test:mutation  # Stryker, a few minutes
 ```
 
 **Add a language:** copy `src/i18n/en.json`, translate the values, and add it to `LANGUAGES` in `src/i18n/index.ts`. If it has its own word for a new unit, add that to `DEFAULT_NAMES` in `src/lib/names.ts` and `iphone/klima.py`. The tests tell what is missing.
 
-**Quality gate:** a release is made only when Biome, the types, the tests, the coverage, SonarQube and the mutation test (at least 80%) all pass. SonarQube Community Build runs in a throwaway container without an account; its result is in the summary of the Actions run. On your own machine, with Docker: `bun run test:coverage && bun run sonar --keep`.
+**Quality gate:** a release is made only when all of these pass, and it holds the very files that were tested.
+
+- Lint and strict types for TypeScript (Biome) and Python (ruff, mypy)
+- Unit tests with coverage, with random input too, and a mutation test (Stryker)
+- The server and the iPhone script in a real browser, and the APK on an Android emulator: each finds, adds and controls a simulated unit over real sockets
+- SonarQube Community Build in a throwaway container, without an account; its result is in the summary of the Actions run. On your own machine, with Docker: `bun run test:coverage && bun run sonar --keep`
+- No known holes in the packages, no secrets in any commit (Gitleaks), safe workflows (zizmor)
+
+Every release has checksums and a signed proof of where it was built: `gh attestation verify <file> --repo metalralf/aux-control`.
 
 `bun run sync` (Capacitor) needs Node 24. `bun run build && python3 iphone/build.py` puts the iPhone script into `build/`. The `debug.keystore` is in the repository on purpose, so that every test APK installs over the previous one; a store release needs its own key.
 

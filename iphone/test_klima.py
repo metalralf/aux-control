@@ -13,7 +13,7 @@ import klima as k
 # From src/__tests__/protocol.test.ts, so that both ports agree.
 SETTINGS = bytes.fromhex("bb00070000000f00011181200062802000002000100000fc4a")
 SENSOR = bytes.fromhex("bb000700000018000121e02100013c393131316435353839" + "00" * 30)
-UNIT = {"mac": "aabbccddeeff", "name": "Nappali", "host": "127.0.0.1", "kind": "aplus", "passcode": "3031"}
+UNIT = {"mac": "aabbccddeeff", "name": "Living room", "host": "192.168.1.50", "kind": "aplus", "passcode": "3031"}
 
 
 def share(units):
@@ -64,7 +64,7 @@ class App(unittest.TestCase):
         self.klima.api("rename", {"mac": UNIT["mac"], "name": "Bedroom"})
         self.klima.api("import", {"code": "Hi\n" + share([{**UNIT, "name": "Klíma 2"}])})
         self.assertEqual(
-            self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Bedroom", "host": "127.0.0.1", "kind": "aplus"}]
+            self.klima.api("units", {}), [{"mac": UNIT["mac"], "name": "Bedroom", "host": "192.168.1.50", "kind": "aplus"}]
         )
         self.klima.api("import", {"code": share([{**UNIT, "name": "Kitchen"}])})
         kept = k.Klima(self.klima.path).find(UNIT["mac"])
@@ -72,6 +72,29 @@ class App(unittest.TestCase):
         self.assertEqual(k.from_share_code(share([UNIT]).replace("AUX1", "aux1"))[0]["mac"], UNIT["mac"])
         for bad in ("", "AUX1:", "AUX1:e30=", share([{"mac": "x"}])):
             self.assertRaises(k.KlimaError, k.from_share_code, bad)
+
+    def test_a_code_points_only_to_a_home_network(self):
+        for host in ("10.0.0.7", "172.16.0.1", "172.31.255.1", "192.168.1.50", "169.254.3.4"):
+            self.assertEqual(k.from_share_code(share([{**UNIT, "host": host}]))[0]["host"], host)
+        for host in ("8.8.8.8", "127.0.0.1", "172.32.0.1", "192.169.0.1", "10.0.0.256", "example.com", "::1", 7, None):
+            self.assertIsNone(k.from_share_code(share([{**UNIT, "host": host}]))[0]["host"])
+        kept = k.from_share_code(share([{**UNIT, "passcode": "ab" * 65}]))[0]
+        self.assertNotIn("passcode", kept)
+
+    def test_answers_are_guarded(self):
+        page = k.Page(self.klima, free_port())
+        page.start()
+        self.addCleanup(page.stop)
+        with urllib.request.urlopen(f"http://127.0.0.1:{page.port}/health") as r:
+            self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+            self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
+        for length, status in ((b"999999", b"413"), (b"-5", b"401"), (b"x", b"401"), (b"99999999999", b"401")):
+            with socket.create_connection(("127.0.0.1", page.port), timeout=5) as s:
+                s.sendall(
+                    b"POST /api/units HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"
+                    b"Content-Type: application/json\r\nContent-Length: " + length + b"\r\n\r\n"
+                )
+                self.assertEqual(s.recv(4096).split()[1], status)
 
     def test_page_needs_the_key_and_comes_back(self):
         page = k.Page(self.klima, free_port())

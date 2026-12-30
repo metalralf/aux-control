@@ -173,11 +173,11 @@ export class FakeLegacy extends FakeUnit {
   setupPacket: Uint8Array | null = null;
   private key = unhex("00112233445566778899aabbccddeeff");
 
-  connection() {
+  override connection() {
     return () => [];
   }
 
-  datagram(port: number, data: Uint8Array): Uint8Array[] {
+  override datagram(port: number, data: Uint8Array): Uint8Array[] {
     if (port !== 80) return [];
     const bare = data.slice();
     bare.set([0, 0], 0x20);

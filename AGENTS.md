@@ -12,4 +12,6 @@ Capacitor app (Preact, Vite, MUI, TypeScript, Bun, Biome) that controls AUX air 
 - `docs/index.html` and `docs/hu.html` are the same guide in two languages: change both.
 - Never log a Wi-Fi password or a passcode. A passcode may be handed out only once: store it before using it.
 - PolyForm Noncommercial license. The "Required Notice" line stays in `NOTICE.md` and `iphone/klima.py`. No GPL or AGPL code may be added.
-- Checks: `bun run check`; the release also needs `bun run test:mutation` at 80% or more. `src/__tests__/fake-lan.ts` simulates the units: extend it with the protocol. After changing `plugins/lan` run `bun install` and `bun run sync` (Node 24).
+- Checks: `bun run check` and `bun run test:e2e` (`CHROMIUM` can point to a browser); the release also needs `bun run test:mutation` (84% or more) and `e2e/android.sh`, which run in the quality gate. `src/__tests__/fake-lan.ts` simulates the units: extend it with the protocol; `e2e/unit.ts` puts it on real ports.
+- Whatever comes from outside (share codes, requests, the network) is checked before use and never throws anything but an `AppError`. Actions are pinned to a commit.
+- Commit messages become the release notes: write them for users. After changing `plugins/lan` run `bun install` and `bun run sync` (Node 24).

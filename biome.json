@@ -22,15 +22,62 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedFunctionParameters": "error"
+      },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 22
+          }
+        },
+        "noForEach": "error"
+      },
+      "suspicious": {
+        "noEvolvingTypes": "error",
+        "noVar": "error"
+      },
+      "style": {
+        "useConsistentArrayType": "error",
+        "noNonNullAssertion": "error",
+        "useThrowNewError": "error",
+        "useThrowOnlyError": "error",
+        "useCollapsedElseIf": "error",
+        "useDefaultSwitchClause": "error",
+        "noParameterAssign": "error",
+        "useImportType": "error",
+        "noInferrableTypes": "error",
+        "noUselessElse": "error",
+        "useConsistentBuiltinInstantiation": "error"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error",
+        "noGlobalEval": "error",
+        "noBlankTarget": "error"
+      },
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      }
     }
   },
   "files": {
-    "includes": [
-      "src/**/*.ts",
-      "src/**/*.tsx",
-      "server/**/*.ts",
-      "scripts/**/*.ts"
-    ]
-  }
+    "includes": ["src/**/*.ts", "src/**/*.tsx", "server/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts", "*.ts"]
+  },
+  "overrides": [
+    {
+      "includes": ["src/__tests__/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    }
+  ]
 }
