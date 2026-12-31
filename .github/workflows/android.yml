@@ -53,8 +53,9 @@ jobs:
       - name: Release notes
         run: bash scripts/notes.sh > notes.md
       - name: Release
-        run: >
-          gh release create "v0.1.$GITHUB_RUN_NUMBER" release/* --target "$GITHUB_SHA"
-          --title "AUX Control 0.1.$GITHUB_RUN_NUMBER" --notes-file notes.md
+        run: |
+          version=$(basename release/aux-control-*.apk .apk)
+          version=${version#aux-control-}
+          gh release create "v$version" release/* --target "$GITHUB_SHA" --title "AUX Control $version" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

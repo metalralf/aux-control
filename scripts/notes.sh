@@ -1,7 +1,7 @@
 #!/bin/bash
 # The text of a release: what changed since the last one, how to install it, how to check it.
 set -euo pipefail
-last=$(git describe --tags --abbrev=0 --match 'v0.1.*' 2>/dev/null || true)
+last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
 echo "## What changed"
 echo
 # Without an earlier release there is nothing to compare with: the latest few changes are shown.
