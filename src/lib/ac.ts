@@ -21,6 +21,8 @@ export type Unit = {
   /** Handed out once by some modules: kept as soon as it is known. */
   passcode?: string;
   access?: Access;
+  /** Brand and model as its owner typed them: the unit does not tell. */
+  model?: string;
   /** What the check of its functions has found out. */
   has?: Functions;
 };

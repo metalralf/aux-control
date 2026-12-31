@@ -22,6 +22,13 @@ test("what is known of the functions comes along, and nothing else", () => {
   }
 });
 
+test("the model comes along on one line", () => {
+  const got = (model: unknown) => fromShareCode(toShareCode([{ ...unit, model: model as string }]))[0].model;
+  expect(got(" AUX  J-Smart\n09 ")).toBe("AUX J-Smart 09");
+  expect(got("x".repeat(99))).toHaveLength(60);
+  for (const none of ["", " ", 7, null, {}]) expect(got(none)).toBeUndefined();
+});
+
 test("a shared unit arrives whole, the demo stays behind", () => {
   expect(fromShareCode(toShareCode([DEMO, unit]))).toEqual([unit]);
 });

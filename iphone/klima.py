@@ -590,6 +590,11 @@ def is_hex(v: object, size: int | None = None) -> bool:
     return isinstance(v, str) and re.fullmatch(r"([0-9a-f]{2}){1,64}", v) is not None and size in (None, len(v))
 
 
+def read_model(v: object) -> str:
+    """Brand and model, on one line."""
+    return " ".join(v.split())[:60] if isinstance(v, str) else ""
+
+
 def read_unit(u: object) -> Json | None:
     if not isinstance(u, dict) or not is_hex(u.get("mac"), 12) or u.get("kind") not in ("aplus", "legacy"):
         return None
@@ -609,6 +614,8 @@ def read_unit(u: object) -> Json | None:
     a = u.get("access")
     if isinstance(a, dict) and is_hex(a.get("secret")):
         unit["access"] = {"secret": a["secret"], "counted": a.get("counted") is True, "reversed": a.get("reversed") is True}
+    if model := read_model(u.get("model")):
+        unit["model"] = model
     if has := read_functions(u.get("has")):
         unit["has"] = has
     return unit
@@ -653,9 +660,9 @@ class Klima:
             old = self.find(unit["mac"])
             if old:
                 # These may have changed while the unit was being reached.
-                own = {k: old[k] for k in ("name", "has") if k in old}
+                own = {k: old[k] for k in ("name", "model", "has") if k in old}
                 old.clear()
-                old.update(unit, **own)
+                old.update({k: v for k, v in unit.items() if k not in ("model", "has")}, **own)
             else:
                 self.data["units"].append(dict(unit))
             self.save()
@@ -742,6 +749,39 @@ class Klima:
             self.keep(unit)
             return self.exchange(unit, change)
 
+    def take(self, u: Json) -> None:
+        """Keeps a shared unit. What the other phone knows comes along, on top of what is known here."""
+        old = self.find(u["mac"])
+        if old:
+            # Not a name that nobody has given.
+            if not re.fullmatch(rf"({'|'.join(DEFAULT_NAMES)})( \d+)?", u["name"]):
+                old["name"] = u["name"]
+            if "model" in u:
+                old["model"] = u["model"]
+            if "has" in u:
+                old["has"] = {**old.get("has", {}), **u["has"]}
+        self.keep(u)
+
+    def edit(self, what: str, b: Json) -> None:
+        unit = self.find(b.get("mac"))
+        if not unit:
+            raise KlimaError("badRequest")
+        if what == "rename":
+            new = str(b.get("name") or "").strip()[:40]
+            if not new:
+                raise KlimaError("badRequest")
+            unit["name"] = new
+        elif what == "model":
+            unit.pop("model", None)
+            if model := read_model(b.get("model")):
+                unit["model"] = model
+        else:
+            has = read_functions(b.get("has"))
+            if not has:
+                raise KlimaError("badRequest")
+            unit["has"] = {**unit.get("has", {}), **has}
+        self.save()
+
     # What the page asks for; the same as the API of server/app.ts.
     def api(self, name: str, b: Json) -> object:
         if name == "log":
@@ -752,7 +792,7 @@ class Klima:
                 raise KlimaError("clipboard")
             return None
         if name == "units":
-            return [{k: u[k] for k in ("mac", "name", "host", "kind", "has") if k in u} for u in self.data["units"]]
+            return [{k: v for k, v in u.items() if k not in ("passcode", "access")} for u in self.data["units"]]
         if name == "control":
             return self.control(b.get("mac"), read_change(b.get("change")))
         if name == "discover":
@@ -770,27 +810,10 @@ class Klima:
             return None
         if name == "import":
             for u in from_share_code(str(b.get("code"))):
-                old = self.find(u["mac"])
-                # The shared name comes along, unless nobody has given it one.
-                if old and not re.fullmatch(rf"({'|'.join(DEFAULT_NAMES)})( \d+)?", u["name"]):
-                    old["name"] = u["name"]
-                if old and "has" in u:
-                    old["has"] = {**old.get("has", {}), **u["has"]}
-                self.keep(u)
+                self.take(u)
             return None
-        if name == "rename":
-            unit, new = self.find(b.get("mac")), str(b.get("name") or "").strip()[:40]
-            if not unit or not new:
-                raise KlimaError("badRequest")
-            unit["name"] = new
-            self.save()
-            return None
-        if name == "functions":
-            unit, has = self.find(b.get("mac")), read_functions(b.get("has"))
-            if not unit or not has:
-                raise KlimaError("badRequest")
-            unit["has"] = {**unit.get("has", {}), **has}
-            self.save()
+        if name in ("rename", "model", "functions"):
+            self.edit(name, b)
             return None
         if name == "remove":
             with self.guard:

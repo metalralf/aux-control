@@ -1,4 +1,4 @@
-import { Delete, Edit } from "@mui/icons-material";
+import { Delete, Edit, InfoOutlined } from "@mui/icons-material";
 import { Box, Button, Card, CardContent, IconButton, Typography } from "@mui/material";
 import { useState } from "preact/hooks";
 import { explain, t } from "../i18n";
@@ -6,6 +6,7 @@ import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
 import { keepUnit, removeUnit, useUnits } from "../store";
 import { NameEditor } from "./NameEditor";
+import { UnitInfo } from "./UnitInfo";
 
 const where = (u: Unit) => (u.kind === "demo" ? t("list.demo") : (u.host ?? t("list.unseen")));
 
@@ -16,6 +17,7 @@ function remove(u: Unit) {
 
 function Row({ unit }: { unit: Unit }) {
   const [editing, setEditing] = useState(false);
+  const [asked, setAsked] = useState(false);
   if (editing) return <NameEditor unit={unit} onDone={() => setEditing(false)} />;
   return (
     <Box sx={{ display: "flex", alignItems: "center" }}>
@@ -24,15 +26,19 @@ function Row({ unit }: { unit: Unit }) {
           {unit.name}
         </Typography>
         <Typography variant="body2" color="text.secondary" noWrap>
-          {where(unit)}
+          {unit.model ? `${unit.model}, ${where(unit)}` : where(unit)}
         </Typography>
       </Box>
+      <IconButton aria-label={t("card.info", { name: unit.name })} onClick={() => setAsked(true)}>
+        <InfoOutlined />
+      </IconButton>
       <IconButton aria-label={t("card.rename", { name: unit.name })} onClick={() => setEditing(true)}>
         <Edit />
       </IconButton>
       <IconButton aria-label={t("card.remove", { name: unit.name })} color="error" onClick={() => remove(unit)}>
         <Delete />
       </IconButton>
+      {asked && <UnitInfo unit={unit} onClose={() => setAsked(false)} />}
     </Box>
   );
 }

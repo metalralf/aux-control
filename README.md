@@ -23,7 +23,7 @@ What counts is the Wi-Fi module, not the name on the unit. AUX makes units for o
 - **Tried with this app:** AUX and Electrolux (with AUX inside), both paired and controlled from Android
 - **Should work:** units with the same module sold as Akai, Ballu, Centek, Dunham, Hyundai, Kenwood, Rcool, Roda, Rovex, Shivaki, Tornado or Zanussi. This list comes from [aircore](https://github.com/maxmirazh33/aircore); nobody has tried them with this app yet.
 
-A brand is not a promise: Electrolux and the others also sell units with different modules, and those do not work. A good sign is that the manual asks for the AC Freedom or AUX Home app, or that the unit opens a Wi-Fi network named `AC-XXXX` after a reset. Tried another one? Open an [issue](https://github.com/metalralf/aux-control/issues) with the brand and the model.
+A brand is not a promise: Electrolux and the others also sell units with different modules, and those do not work. A good sign is that the manual asks for the AC Freedom or AUX Home app, or that the unit opens a Wi-Fi network named `AC-XXXX` after a reset. Tried another one? Open an [issue](https://github.com/metalralf/aux-control/issues): the info button on the Devices screen copies what to write, without the addresses of your unit.
 
 The iPhone script works with a real unit too. The native iOS build and the server have not been tried with one. Not affiliated with any of these brands.
 

@@ -8,7 +8,7 @@ import type { Lan } from "../src/lib/lan";
 import { logText } from "../src/lib/log";
 import { DEFAULT_NAMES, firstFreeName, mergedName } from "../src/lib/names";
 import { readFunctions } from "../src/lib/rules";
-import { fromShareCode } from "../src/lib/share";
+import { fromShareCode, readModel } from "../src/lib/share";
 import { type AcState, FANS, FLAGS, type Flag, LIMIT_MAX, LIMIT_MIN, MODES } from "../src/lib/state";
 
 type Data = { secret: string; units: Unit[] };
@@ -76,9 +76,12 @@ export function createApp({ lan, password, file, dist }: Options) {
     async keep(unit) {
       const at = data.units.findIndex((u) => u.mac === unit.mac);
       const old = data.units[at];
-      // The name and what is known of its functions may have changed while the unit was being reached.
-      if (old) data.units[at] = { ...unit, name: old.name, ...(old.has && { has: old.has }) };
-      else data.units.push(unit);
+      // What people have set may have changed while the unit was being reached.
+      if (old) {
+        const { name, model, has } = old;
+        const { model: _, has: __, ...rest } = unit;
+        data.units[at] = { ...rest, name, ...(model && { model }), ...(has && { has }) };
+      } else data.units.push(unit);
       save();
     },
     freeName: () => freeName(),
@@ -133,7 +136,7 @@ export function createApp({ lan, password, file, dist }: Options) {
   const actions: Record<string, (b: Record<string, unknown>) => unknown> = {
     log: logText,
     // Never the passcode: whoever has it can control the unit without this server.
-    units: () => data.units.map(({ mac, name, host, kind, has }) => ({ mac, name, host, kind, ...(has && { has }) })),
+    units: () => data.units.map(({ passcode: _, access: __, ...open }) => open),
     control: (b) => run(text(b.mac), readChange(b.change)),
     async discover() {
       found = await discover(lan);
@@ -148,6 +151,7 @@ export function createApp({ lan, password, file, dist }: Options) {
       for (const u of fromShareCode(text(b.code))) {
         const old = store.find(u.mac);
         if (old) old.name = mergedName(u.name, old.name);
+        if (old && u.model) old.model = u.model;
         if (old && u.has) old.has = { ...old.has, ...u.has };
         await store.keep(u);
       }
@@ -157,6 +161,14 @@ export function createApp({ lan, password, file, dist }: Options) {
       const name = text(b.name).trim().slice(0, 40);
       if (!unit || !name) throw new AppError("badRequest");
       unit.name = name;
+      save();
+    },
+    model(b) {
+      const unit = data.units.find((u) => u.mac === b.mac);
+      if (!unit) throw new AppError("badRequest");
+      const model = readModel(b.model);
+      if (model) unit.model = model;
+      else delete unit.model;
       save();
     },
     functions(b) {

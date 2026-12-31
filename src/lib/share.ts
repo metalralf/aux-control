@@ -22,6 +22,9 @@ export function isHomeAddress(v: unknown): v is string {
   return a === 10 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254);
 }
 
+/** Brand and model, on one line. */
+export const readModel = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 60) : "");
+
 function readUnit(u: Partial<Unit> | null): Unit | null {
   if (!u || !isHex(u.mac, 12) || (u.kind !== "aplus" && u.kind !== "legacy")) return null;
   if (typeof u.name !== "string" || !u.name.trim()) return null;
@@ -32,6 +35,8 @@ function readUnit(u: Partial<Unit> | null): Unit | null {
   if (u.access && isHex(u.access.secret)) {
     unit.access = { secret: u.access.secret, counted: !!u.access.counted, reversed: !!u.access.reversed };
   }
+  const model = readModel(u.model);
+  if (model) unit.model = model;
   const has = readFunctions(u.has);
   if (has) unit.has = has;
   return unit;

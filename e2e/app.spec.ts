@@ -154,6 +154,17 @@ for (const p of programs) {
       await expect.poll(async () => (await unit()).state.childLock).toBe(false);
 
       await button("Devices").click();
+      await button("About Kitchen").click();
+      const about = page.getByRole("dialog");
+      await expect(about).toContainText("AA:BB:CC:DD:EE:FF");
+      await expect(about).toContainText("Newer, with AUX firmware");
+      await expect(about).toContainText("Health, Draft-free, Fresh air, Presence");
+      await about.getByLabel("Brand and model").fill("Electrolux 09");
+      await about.getByRole("button", { name: "Done" }).click();
+      await page.reload();
+      await button("Devices").click();
+      await expect(page.getByText(/^Electrolux 09, \d/)).toBeVisible();
+
       await button("HU").click();
       await expect(page.getByRole("heading", { name: "Eszközök" })).toBeVisible();
       await page.getByLabel("Kapott kód").fill("AUX1:nonsense");

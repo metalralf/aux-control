@@ -93,6 +93,18 @@ class App(unittest.TestCase):
         for bad in ({"mac": "x", "has": {"eco": True}}, {"mac": UNIT["mac"], "has": {}}, {"mac": UNIT["mac"]}):
             self.assertRaises(k.KlimaError, self.klima.api, "functions", bad)
 
+    def test_keeps_the_typed_model(self):
+        self.klima.api("import", {"code": share([{**UNIT, "model": " AUX  J\n09 "}])})
+        self.klima.api("import", {"code": share([UNIT])})
+        listed = self.klima.api("units", {})[0]
+        self.assertEqual(listed["model"], "AUX J 09")
+        self.assertEqual(set(listed), {"mac", "name", "host", "kind", "model"})
+        self.klima.api("model", {"mac": UNIT["mac"], "model": "x" * 99})
+        self.assertEqual(self.klima.api("units", {})[0]["model"], "x" * 60)
+        self.klima.api("model", {"mac": UNIT["mac"], "model": " "})
+        self.assertNotIn("model", self.klima.api("units", {})[0])
+        self.assertRaises(k.KlimaError, self.klima.api, "model", {"mac": "x", "model": "y"})
+
     def test_a_code_points_only_to_a_home_network(self):
         for host in ("10.0.0.7", "172.16.0.1", "172.31.255.1", "192.168.1.50", "169.254.3.4"):
             self.assertEqual(k.from_share_code(share([{**UNIT, "host": host}]))[0]["host"], host)

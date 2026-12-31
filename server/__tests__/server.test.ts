@@ -127,6 +127,18 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
     const shared = { mac: MAC, name: "AC", host: null, kind: "aplus", passcode: "31", has: { auxHeat: false } };
     await ask("import", { code: toShareCode([shared as Unit]) });
     expect((await ask("units")).result[0].has).toEqual({ eco: false, windless: true, auxHeat: false });
+    // The typed model too, and an empty one takes it away.
+    await ask("model", { mac: MAC, model: "  Electrolux \n EXP09 " });
+    await ask("control", { mac: MAC });
+    await ask("import", { code: toShareCode([shared as Unit]) });
+    const [listed] = (await ask("units")).result;
+    expect(listed.model).toBe("Electrolux EXP09");
+    expect(Object.keys(listed).sort()).toEqual(["has", "host", "kind", "mac", "model", "name"]);
+    await ask("import", { code: toShareCode([{ ...shared, model: "AUX" } as Unit]) });
+    expect((await ask("units")).result[0].model).toBe("AUX");
+    await ask("model", { mac: MAC, model: " " });
+    expect((await ask("units")).result[0].model).toBeUndefined();
+    expect((await ask("model", { mac: "x", model: "y" })).error).toBe("badRequest");
     for (const wrong of [
       { mac: "x", has: { eco: true } },
       { mac: MAC, has: {} },
