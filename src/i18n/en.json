@@ -83,6 +83,7 @@
   "share.titleWeb": "Import from the Android app",
   "share.intro": "Whoever has the code and is on this Wi-Fi can control the units. Send it only to people you trust.",
   "share.introWeb": "In the Android app: Devices, Copy code. Paste the code here.",
+  "share.holds": "One code holds all of these: {names}",
   "share.copy": "Copy code",
   "share.copied": "Copied. Send it to the other phone and paste it on this screen there.",
   "share.code": "Share code",

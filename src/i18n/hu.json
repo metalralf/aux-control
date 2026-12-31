@@ -83,6 +83,7 @@
   "share.titleWeb": "Átvétel az Android appból",
   "share.intro": "Aki megkapja a kódot, és ezen a wifin van, vezérelheti a klímákat. Csak olyannak küldd, akiben megbízol.",
   "share.introWeb": "Az Android appban: Eszközök, Kód másolása. A kapott kódot itt illeszd be.",
+  "share.holds": "Egy kódban benne van mind: {names}",
   "share.copy": "Kód másolása",
   "share.copied": "Kimásolva. Küldd át a másik telefonra, és ott illeszd be ide.",
   "share.code": "Kapott kód",

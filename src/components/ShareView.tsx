@@ -37,6 +37,9 @@ export function ShareView() {
           {isWeb ? t("share.introWeb") : t("share.intro")}
         </Typography>
         {note && <Alert severity={note.ok ? "success" : "error"}>{note.text}</Alert>}
+        {!isWeb && units.length > 0 && (
+          <Typography variant="body2">{t("share.holds", { names: units.map((u) => u.name).join(", ") })}</Typography>
+        )}
         {!isWeb && (
           <Button variant="outlined" size="large" disabled={!units.length} onClick={copy}>
             {t("share.copy")}

@@ -1,6 +1,6 @@
 # AUX Control
 
-Control AUX air conditioners from your phone over the local network, without the cloud, a QR code or the vendor app.
+Control AUX air conditioners, and those of other brands with AUX inside, from your phone over the local network, without the cloud, a QR code or the vendor app.
 
 <p align="center"><img src="docs/app.png" alt="The app with the demo unit: temperature, mode, fan, louver and extras" width="300"></p>
 
@@ -15,7 +15,16 @@ The Wi-Fi module of these units normally wants AC Freedom or AUX Home and a clou
 - **Demo unit**, to try it without an air conditioner
 - **English and Hungarian**
 
-It works with a real unit on Android and on an iPhone. The native iOS build and the server have not been tried with a real one. Not affiliated with AUX.
+## Supported air conditioners
+
+What counts is the Wi-Fi module, not the name on the unit. AUX makes units for other brands too.
+
+- **Tried with this app:** AUX and Electrolux (with AUX inside), both paired and controlled from Android
+- **Should work:** units with the same module sold as Akai, Ballu, Centek, Dunham, Hyundai, Kenwood, Rcool, Roda, Rovex, Shivaki, Tornado or Zanussi. This list comes from [aircore](https://github.com/maxmirazh33/aircore); nobody has tried them with this app yet.
+
+A brand is not a promise: Electrolux and the others also sell units with different modules, and those do not work. A good sign is that the manual asks for the AC Freedom or AUX Home app, or that the unit opens a Wi-Fi network named `AC-XXXX` after a reset. Tried another one? Open an [issue](https://github.com/metalralf/aux-control/issues) with the brand and the model.
+
+The iPhone script works with a real unit too. The native iOS build and the server have not been tried with one. Not affiliated with any of these brands.
 
 ## Installation
 
