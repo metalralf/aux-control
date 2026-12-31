@@ -19,7 +19,7 @@ export const FLAGS = {
   clean: [0x12, 2],
   auxHeat: [0x12, 4],
   comfortWind: [0x14, 7],
-  windless: [0x12, 0],
+  soft: [0x12, 0],
   freshAir: [0x0f, 4],
   presence: [0x0f, 0],
   childLock: [0x14, 5],
@@ -56,6 +56,8 @@ export function parseSettings(d: Uint8Array): AcState {
   const limit = at(d, 0x15);
   return {
     ...(flags as Record<Flag, boolean>),
+    // While the ionizer runs, the unit raises this bit by itself: then it says nothing about the airflow.
+    soft: !!flags.soft && !flags.health,
     mode: nameOf(MODES, at(d, 0x0f) >> 5, "auto"),
     targetTemperature: 8 + (at(d, 0x0a) >> 3) + (bit(at(d, 0x0c), 7) ? 0.5 : 0),
     currentTemperature: null,
@@ -104,6 +106,8 @@ export function writeFrame(reported: Uint8Array, change: Partial<AcState>): Uint
     p[0x15] = change.powerLimit ? 0x80 | Math.min(LIMIT_MAX, Math.max(LIMIT_MIN, Math.round(change.powerLimit))) : 0;
   }
   for (const [key, [i, n]] of EACH_FLAG) flag(i, n, change[key]);
+  // Left over from the ionizer, it would ask a unit that has it for the soft airflow.
+  if (change.health === false && !change.soft) flag(0x12, 0, false);
   return unitFrame(p);
 }
 

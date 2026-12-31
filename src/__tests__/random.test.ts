@@ -31,7 +31,7 @@ const bytes = (size: number) => Uint8Array.from({ length: size }, () => below(25
 const oneOf = <T>(list: readonly T[]) => list[below(list.length)] as T;
 const yes = () => below(2) === 1;
 
-const state = (): Omit<AcState, "currentTemperature"> => ({
+const anyState = (): Omit<AcState, "currentTemperature"> => ({
   ...(Object.fromEntries(Object.keys(FLAGS).map((f) => [f, yes()])) as Record<Flag, boolean>),
   powerLimit: yes() ? 30 + below(71) : 0,
   mode: oneOf(Object.keys(MODES) as Mode[]),
@@ -40,6 +40,11 @@ const state = (): Omit<AcState, "currentTemperature"> => ({
   swingVert: oneOf([0, 1, 2, 3, 4, 5, 7]),
   swingHor: below(2),
 });
+/** The ionizer hides the soft airflow. */
+const state = () => {
+  const s = anyState();
+  return { ...s, soft: s.soft && !s.health };
+};
 
 describe("random input", () => {
   test("every setting that is written reads back the same", () => {
@@ -55,8 +60,10 @@ describe("random input", () => {
       const before = writeFrame(SETTINGS_FRAME, state());
       const change = state();
       const key = oneOf(Object.keys(change) as (keyof typeof change)[]);
+      const now = parseSettings(before);
       const after = parseSettings(writeFrame(before, { [key]: change[key] }));
-      expect(after).toEqual({ ...parseSettings(before), [key]: change[key] });
+      const want = { ...now, [key]: change[key] };
+      expect(after).toEqual({ ...want, soft: want.soft && !want.health });
     }
   });
 

@@ -154,6 +154,8 @@ export class FakeUnit {
       const [i, n] = func === "powerLimit" ? [0x15, 7] : FLAGS[func];
       next[i] &= ~(1 << n);
     }
+    // The ionizer is reported in two bits, the second one by the unit itself.
+    if (next[0x12] & 2) next[0x12] |= 1;
     this.settings = next;
     return unitFrame(Uint8Array.of(0xbb, 0, 7, 0, 0, 0, 4, 0, 1, 1, 0, 0));
   }

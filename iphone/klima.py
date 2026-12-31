@@ -231,7 +231,7 @@ FLAGS = {  # name: byte, bit
     "clean": (0x12, 2),
     "auxHeat": (0x12, 4),
     "comfortWind": (0x14, 7),
-    "windless": (0x12, 0),
+    "soft": (0x12, 0),
     "freshAir": (0x0F, 4),
     "presence": (0x0F, 0),
     "childLock": (0x14, 5),
@@ -253,6 +253,8 @@ def parse(d: bytes, sensor: bytes | None = None) -> Json:
         fanSpeed=name(FANS, d[0x0D] >> 5),
         targetTemperature=8 + (d[0x0A] >> 3) + (0.5 if d[0x0C] >> 7 else 0),
         currentTemperature=room,
+        # While the ionizer runs, the unit raises this bit by itself.
+        soft=state["soft"] and not state["health"],
         # The shortest answer ends before this byte, and its checksum is no limit.
         powerLimit=d[0x15] & 0x7F if len(d) > 0x17 and d[0x15] >> 7 else 0,
         swingVert=0 if d[0x0A] & 7 == 6 else d[0x0A] & 7,
@@ -294,6 +296,8 @@ def write_frame(reported: bytes, change: Json) -> bytes:
     for k, (at, n) in FLAGS.items():
         if k in change:
             put(at, 1 << n, 1 << n if change[k] else 0)
+    if change.get("health") is False and not change.get("soft"):
+        put(0x12, 1, 0)
     return unit_frame(p)
 
 

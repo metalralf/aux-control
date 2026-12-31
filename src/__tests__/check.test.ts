@@ -27,7 +27,7 @@ function setUp(lacks: Func[], start: Partial<AcState> = {}) {
 const go = () => true;
 
 test("finds out what the unit has and leaves it as it was", async () => {
-  const { unit, asked, control } = setUp(["health", "windless", "powerLimit"], { mode: "cool", mildew: true });
+  const { unit, asked, control } = setUp(["health", "soft", "powerLimit"], { mode: "cool", mildew: true });
   const before = parseSettings(unit.settings);
   const seen: string[] = [];
   const result = await checkFunctions(control, (func, done, all) => {
@@ -37,7 +37,7 @@ test("finds out what the unit has and leaves it as it was", async () => {
   expect(result).toEqual({
     has: {
       ...{ sleep: true, light: true, health: false, eco: true, mildew: true, comfortWind: true },
-      ...{ windless: false, freshAir: true, presence: true, childLock: true, powerLimit: false },
+      ...{ soft: false, freshAir: true, presence: true, childLock: true, powerLimit: false },
     },
     skipped: ["auxHeat"],
   });

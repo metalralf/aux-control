@@ -8,7 +8,7 @@ import { FakeUnit } from "../src/__tests__/fake-lan";
 import { concat, u16le } from "../src/lib/bytes";
 import { parseSettings } from "../src/lib/state";
 
-const unit = new FakeUnit({ lacks: ["health", "windless", "freshAir", "presence"] });
+const unit = new FakeUnit({ lacks: ["health", "soft", "freshAir", "presence"] });
 
 const radio = dgram.createSocket({ type: "udp4", reuseAddr: true });
 radio.on("message", (data, from) => {

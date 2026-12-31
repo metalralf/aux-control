@@ -121,12 +121,12 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
     expect((await ask("add", { mac: MAC })).status).toBe(200);
     expect((await ask("units")).result[0].name).toBe("AC");
     // What the check has found stays through a control and an import, and grows.
-    await ask("functions", { mac: MAC, has: { eco: false, windless: true, evil: true, health: "x" } });
+    await ask("functions", { mac: MAC, has: { eco: false, soft: true, evil: true, health: "x" } });
     await ask("control", { mac: MAC });
     await ask("functions", { mac: MAC, has: { auxHeat: true } });
     const shared = { mac: MAC, name: "AC", host: null, kind: "aplus", passcode: "31", has: { auxHeat: false } };
     await ask("import", { code: toShareCode([shared as Unit]) });
-    expect((await ask("units")).result[0].has).toEqual({ eco: false, windless: true, auxHeat: false });
+    expect((await ask("units")).result[0].has).toEqual({ eco: false, soft: true, auxHeat: false });
     // The typed model too, and an empty one takes it away.
     await ask("model", { mac: MAC, model: "  Electrolux \n EXP09 " });
     await ask("control", { mac: MAC });

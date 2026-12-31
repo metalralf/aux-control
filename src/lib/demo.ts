@@ -20,7 +20,7 @@ let state: AcState = {
   clean: false,
   auxHeat: false,
   comfortWind: false,
-  windless: false,
+  soft: false,
   freshAir: false,
   presence: false,
   childLock: false,

@@ -48,7 +48,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(after, {**k.parse(SETTINGS), "mode": "heat", "targetTemperature": 21.5})
 
     def test_the_power_limit_and_the_new_functions(self):
-        for change in ({"powerLimit": 55}, {"powerLimit": 100}, {"windless": True, "childLock": True, "auxHeat": True}):
+        for change in ({"powerLimit": 55}, {"powerLimit": 100}, {"soft": True, "childLock": True, "auxHeat": True}):
             after = k.write_frame(SETTINGS, change)
             self.assertEqual(k.parse(after), {**k.parse(SETTINGS), **change})
             off = {**dict.fromkeys(change, False), **({"powerLimit": 0} if "powerLimit" in change else {})}
@@ -56,6 +56,12 @@ class Protocol(unittest.TestCase):
         self.assertEqual(k.read_change({"powerLimit": 30}), {"powerLimit": 30})
         for bad in (29, 101, 50.5, True, "50"):
             self.assertRaises(k.KlimaError, k.read_change, {"powerLimit": bad})
+
+    def test_the_ionizer_is_not_taken_for_the_soft_airflow(self):
+        running = k.write_frame(SETTINGS, {"health": True, "soft": True})
+        self.assertEqual((k.parse(running)["health"], k.parse(running)["soft"]), (True, False))
+        self.assertEqual(k.write_frame(running, {"targetTemperature": 20})[0x12] & 3, 3)
+        self.assertEqual(k.write_frame(running, {"health": False})[0x12] & 3, 0)
 
     def test_change_is_checked(self):
         self.assertEqual(k.read_change({"power": True, "swingVert": 6, "x": 1}), {"power": True})
@@ -86,10 +92,10 @@ class App(unittest.TestCase):
     def test_keeps_what_is_known_of_the_functions(self):
         self.klima.api("import", {"code": share([{**UNIT, "has": {"eco": False, "evil": True, "sleep": 1}}])})
         self.klima.api("functions", {"mac": UNIT["mac"], "has": {"auxHeat": True, "x": True}})
-        self.klima.api("import", {"code": share([{**UNIT, "has": {"windless": True}}])})
+        self.klima.api("import", {"code": share([{**UNIT, "has": {"soft": True}}])})
         self.klima.api("import", {"code": share([UNIT])})
         has = self.klima.api("units", {})[0]["has"]
-        self.assertEqual(has, {"eco": False, "auxHeat": True, "windless": True})
+        self.assertEqual(has, {"eco": False, "auxHeat": True, "soft": True})
         for bad in ({"mac": "x", "has": {"eco": True}}, {"mac": UNIT["mac"], "has": {}}, {"mac": UNIT["mac"]}):
             self.assertRaises(k.KlimaError, self.klima.api, "functions", bad)
 

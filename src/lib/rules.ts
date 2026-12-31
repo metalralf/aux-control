@@ -7,7 +7,7 @@ import type { AcState, Mode } from "./state";
 /** Every unit starts with these; the check may find that it lacks one. */
 const BASIC = ["sleep", "light", "health", "eco", "mildew", "clean"] as const;
 /** These show up only when the check has found them, or when the unit reports them on. */
-const RARE = ["auxHeat", "comfortWind", "windless", "freshAir", "presence", "childLock"] as const;
+const RARE = ["auxHeat", "comfortWind", "soft", "freshAir", "presence", "childLock"] as const;
 export const EXTRAS = [...BASIC, ...RARE];
 export type Extra = (typeof EXTRAS)[number];
 export type Func = Extra | "powerLimit";
@@ -16,7 +16,8 @@ export const FUNCTIONS: Func[] = [...EXTRAS, "powerLimit"];
 export type Functions = Partial<Record<Func, boolean>>;
 
 /** Why a function cannot be switched on now, as the part after "why." in src/i18n. */
-export type Obstacle = "off" | "on" | "coolOnly" | "heatOnly" | "notInMode" | "limited" | "eco" | "clean" | "locked";
+export type Obstacle =
+  "off" | "on" | "coolOnly" | "heatOnly" | "notInMode" | "limited" | "eco" | "clean" | "health" | "locked";
 
 type Rule = { power?: boolean; modes?: Mode[]; why?: Obstacle; not?: [Func, Obstacle] };
 const RULES: Record<Func, Rule> = {
@@ -28,7 +29,8 @@ const RULES: Record<Func, Rule> = {
   clean: { power: false },
   auxHeat: { power: true, modes: ["heat"], why: "heatOnly" },
   comfortWind: { power: true, modes: ["cool", "dry", "fan_only"] },
-  windless: { power: true, modes: ["cool"], why: "coolOnly" },
+  // The unit reports the ionizer with the same bit.
+  soft: { power: true, modes: ["cool"], why: "coolOnly", not: ["health", "health"] },
   freshAir: { not: ["clean", "clean"] },
   presence: { power: true },
   childLock: { power: true },
