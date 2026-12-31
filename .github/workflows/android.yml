@@ -21,7 +21,7 @@ jobs:
   release:
     needs: quality
     # New versions of the tools change nothing in the app, so they are no reason for a release.
-    if: ${{ !contains(github.event.head_commit.message, 'Tools: ') }}
+    if: "!contains(github.event.head_commit.message, 'Tools: ')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
