@@ -1,12 +1,14 @@
+# Known holes only: with no version updates allowed, the security updates still come at once.
+# The monthly updates are the job of Renovate, see renovate.json.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    groups: { actions: { patterns: ["*"] } }
+    open-pull-requests-limit: 0
   - package-ecosystem: bun
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    groups: { packages: { patterns: ["*"] } }
+    open-pull-requests-limit: 0

@@ -6,7 +6,7 @@ echo "## What changed"
 echo
 # Without an earlier release there is nothing to compare with: the latest few changes are shown.
 if [ -n "$last" ]; then range=("$last..HEAD"); else range=(-n 5 HEAD); fi
-git log --reverse --format='### %s%n%n%b' "${range[@]}"
+git log --reverse --no-merges --invert-grep --grep='^Tools: ' --format='### %s%n%n%b' "${range[@]}"
 cat <<EOF
 ## Install
 

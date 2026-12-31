@@ -36,8 +36,8 @@ jobs:
         run: pipx run mypy==2.3.1 --strict iphone/klima.py
       - name: Python tests with coverage
         run: |
-          pipx run coverage run -m unittest discover -s iphone
-          pipx run coverage report --fail-under=85
+          pipx run coverage==7.18.1 run -m unittest discover -s iphone
+          pipx run coverage==7.18.1 report --fail-under=85
 
   security:
     name: Secrets and workflows
@@ -144,8 +144,8 @@ jobs:
       - name: Coverage reports
         run: |
           bun run test:coverage
-          pipx run coverage run -m unittest discover -s iphone
-          pipx run coverage xml
+          pipx run coverage==7.18.1 run -m unittest discover -s iphone
+          pipx run coverage==7.18.1 xml
       - run: bun run sonar
 
   mutation:
