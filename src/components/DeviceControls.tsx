@@ -145,8 +145,8 @@ export function DeviceControls({ unit, value, onChange, alone }: Props) {
         </Box>
       </Section>
 
-      {isShown("powerLimit", value, unit.has) && <PowerLimit value={value} accent={accent} onChange={onChange} />}
       <Extras value={value} has={unit.has} accent={accent} onChange={onChange} />
+      {isShown("powerLimit", value, unit.has) && <PowerLimit value={value} accent={accent} onChange={onChange} />}
       <CheckFunctions unit={unit} value={value} alone={alone} />
     </Box>
   );
