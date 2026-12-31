@@ -5,6 +5,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeUnit, fakeClock, fakeLan, MAC } from "../../src/__tests__/fake-lan";
+import type { Unit } from "../../src/lib/ac";
 import { b64, unb64, utf8 } from "../../src/lib/bytes";
 import { toShareCode } from "../../src/lib/share";
 import { createApp, readChange } from "../app";
@@ -64,6 +65,8 @@ test("lets through only known settings", () => {
   expect(readChange({ power: true, mode: "heat", swingVert: 6, evil: 1 })).toEqual({ power: true, mode: "heat" });
   expect(readChange(undefined)).toBeUndefined();
   expect(() => readChange({ mode: "toString" })).toThrow();
+  for (const ok of [0, 30, 55, 100]) expect(readChange({ powerLimit: ok })).toEqual({ powerLimit: ok });
+  for (const bad of [1, 29, 101, 50.5, "50", true, -30]) expect(() => readChange({ powerLimit: bad })).toThrow();
 });
 
 test("the sockets carry data, time out and notice the end", async () => {
@@ -117,6 +120,21 @@ test("finds, adds and controls a unit, and joins polls that come together", asyn
     expect((await ask("discover")).result).toHaveLength(1);
     expect((await ask("add", { mac: MAC })).status).toBe(200);
     expect((await ask("units")).result[0].name).toBe("AC");
+    // What the check has found stays through a control and an import, and grows.
+    await ask("functions", { mac: MAC, has: { eco: false, windless: true, evil: true, health: "x" } });
+    await ask("control", { mac: MAC });
+    await ask("functions", { mac: MAC, has: { auxHeat: true } });
+    const shared = { mac: MAC, name: "AC", host: null, kind: "aplus", passcode: "31", has: { auxHeat: false } };
+    await ask("import", { code: toShareCode([shared as Unit]) });
+    expect((await ask("units")).result[0].has).toEqual({ eco: false, windless: true, auxHeat: false });
+    for (const wrong of [
+      { mac: "x", has: { eco: true } },
+      { mac: MAC, has: {} },
+      { mac: MAC, has: null },
+      { mac: MAC },
+    ]) {
+      expect((await ask("functions", wrong)).error).toBe("badRequest");
+    }
     for (const [sent, given] of [
       ["Klíma", "Klíma"],
       ["<b>", "AC"],

@@ -6,7 +6,17 @@ import { AppError } from "../lib/error";
 import { decrypt, pack, readSetupReply, unitFrame, unpack } from "../lib/frames";
 import { readHello } from "../lib/legacy";
 import { fromShareCode, isHomeAddress, toShareCode } from "../lib/share";
-import { type AcState, FANS, type Fan, MODES, type Mode, parseSettings, writeFrame } from "../lib/state";
+import {
+  type AcState,
+  FANS,
+  type Fan,
+  FLAGS,
+  type Flag,
+  MODES,
+  type Mode,
+  parseSettings,
+  writeFrame,
+} from "../lib/state";
 import { SETTINGS_FRAME } from "./fake-lan";
 
 let seed = 20261230;
@@ -22,18 +32,11 @@ const oneOf = <T>(list: readonly T[]) => list[below(list.length)] as T;
 const yes = () => below(2) === 1;
 
 const state = (): Omit<AcState, "currentTemperature"> => ({
-  power: yes(),
+  ...(Object.fromEntries(Object.keys(FLAGS).map((f) => [f, yes()])) as Record<Flag, boolean>),
+  powerLimit: yes() ? 30 + below(71) : 0,
   mode: oneOf(Object.keys(MODES) as Mode[]),
   targetTemperature: 16 + below(33) / 2,
   fanSpeed: oneOf(Object.keys(FANS) as Fan[]),
-  quiet: yes(),
-  turbo: yes(),
-  sleep: yes(),
-  light: yes(),
-  health: yes(),
-  eco: yes(),
-  mildew: yes(),
-  clean: yes(),
   swingVert: oneOf([0, 1, 2, 3, 4, 5, 7]),
   swingHor: below(2),
 });

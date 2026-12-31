@@ -7,6 +7,7 @@ Capacitor app (Preact, Vite, MUI, TypeScript, Bun, Biome) that controls AUX air 
 - `server/` the web version (Bun): `lan` gives the plugin's sockets on the server, `app` the password-protected API. `src/backend.ts` decides: in a browser the server controls the units, in the app the phone does. Passcodes never leave the server.
 - `iphone/klima.py` the same API and protocol in plain Python for the a-Shell mini app; `build.py` embeds `dist/`. A protocol change in `src/lib` belongs there too. Test: `python3 -m unittest discover -s iphone`; `test_unit.py` simulates the units.
 - `src/components/`, `src/theme.ts` the UI, same design system as gree-control. No hex colors in components.
+- `src/lib/rules.ts` which function works when, and which are shown; `check.ts` tries them on the unit and restores it. The result is `Unit.has`, kept by the phone, the server and `klima.py`, and shared with the code.
 - `src/i18n/` every text of the UI, one JSON file per language; `t()` runs while rendering, never in a module constant. Code, comments, logs, docs and commits are in English.
 - Errors are codes (`AppError("noWifi")`, `KlimaError("noWifi")`, `{"error": "noWifi"}`), and the UI has the words as `error.<code>`. A new code needs a text in every language.
 - `docs/index.html` and `docs/hu.html` are the same guide in two languages: change both.

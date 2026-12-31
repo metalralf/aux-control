@@ -22,6 +22,8 @@ import {
   unpack,
 } from "../lib/frames";
 import type { Lan } from "../lib/lan";
+import type { Func } from "../lib/rules";
+import { FLAGS } from "../lib/state";
 
 export const SETTINGS_FRAME = unhex("bb00070000000f00011181200062802000002000100000fc4a");
 export const SENSOR_FRAME = unhex(`bb000700000018000121e02100013c393131316435353839${"00".repeat(30)}`);
@@ -65,11 +67,13 @@ type Options = {
   /** How many requests go unanswered first. */
   busy?: number;
   refusesWrites?: boolean;
+  /** The functions it does not have: it drops them after a write. */
+  lacks?: Func[];
 };
 
 /** A newer module. */
 export class FakeUnit {
-  settings = SETTINGS_FRAME.slice();
+  settings: Uint8Array = SETTINGS_FRAME.slice();
   writes = 0;
   sessions = 0;
   joined: { ssid: string; password: string } | null = null;
@@ -89,6 +93,7 @@ export class FakeUnit {
       setup: "answers",
       busy: 0,
       refusesWrites: false,
+      lacks: [],
       ...o,
     };
   }
@@ -145,6 +150,10 @@ export class FakeUnit {
     this.writes++;
     const next = this.settings.slice();
     next.set(frame.subarray(10, 23), 10);
+    for (const func of this.o.lacks) {
+      const [i, n] = func === "powerLimit" ? [0x15, 7] : FLAGS[func];
+      next[i] &= ~(1 << n);
+    }
     this.settings = next;
     return unitFrame(Uint8Array.of(0xbb, 0, 7, 0, 0, 0, 4, 0, 1, 1, 0, 0));
   }

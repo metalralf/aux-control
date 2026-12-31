@@ -18,12 +18,20 @@ let state: AcState = {
   eco: false,
   mildew: false,
   clean: false,
+  auxHeat: false,
+  comfortWind: false,
+  windless: false,
+  freshAir: false,
+  presence: false,
+  childLock: false,
+  powerLimit: 0,
   swingVert: 0,
   swingHor: 1,
 };
 
 export async function demoExchange(change?: Partial<AcState>): Promise<AcState> {
   await new Promise((r) => setTimeout(r, 400));
-  state = { ...state, ...change };
+  // Like a real unit, it drops what it does not have.
+  state = { ...state, ...change, freshAir: false, presence: false };
   return { ...state };
 }

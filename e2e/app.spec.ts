@@ -126,6 +126,33 @@ for (const p of programs) {
       await eco.click();
       await expect.poll(async () => (await unit()).state.eco).toBe(false);
 
+      const limit = page.getByRole("switch", { name: "Power limit" });
+      await expect(limit).toHaveCount(0);
+      const before = (await unit()).state;
+      await button("Check functions").click();
+      await button("Start").click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("It has: ", { timeout: 80_000 });
+      await expect(dialog).toContainText("It lacks, now hidden: Health, Draft-free, Fresh air, Presence");
+      await expect(dialog).toContainText("this mode does not allow it: Aux heat");
+      expect((await unit()).state).toEqual(before);
+      await button("Close").click();
+      await expect(page.getByRole("switch", { name: "Health" })).toHaveCount(0);
+
+      await limit.click();
+      await expect.poll(async () => (await unit()).state.powerLimit).toBe(80);
+      await page.getByRole("slider", { name: "Power limit" }).press("ArrowLeft");
+      await expect.poll(async () => (await unit()).state.powerLimit).toBe(75);
+      await expect(eco).toBeDisabled();
+      await limit.click();
+      await expect.poll(async () => (await unit()).state.powerLimit).toBe(0);
+
+      await page.getByRole("switch", { name: "Child lock" }).click();
+      await expect.poll(async () => (await unit()).state.childLock).toBe(true);
+      await expect(button("Kitchen: turn off")).toBeDisabled();
+      await button("Unlock").click();
+      await expect.poll(async () => (await unit()).state.childLock).toBe(false);
+
       await button("Devices").click();
       await button("HU").click();
       await expect(page.getByRole("heading", { name: "Eszközök" })).toBeVisible();

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { Unit } from "../lib/ac";
 import { DEMO } from "../lib/demo";
 import { mergedName } from "../lib/names";
+import type { Functions } from "../lib/rules";
 import { fromShareCode, toShareCode } from "../lib/share";
 
 const unit: Unit = {
@@ -12,6 +13,14 @@ const unit: Unit = {
   passcode: "30313233",
   access: { secret: "30313233", counted: false, reversed: true },
 };
+
+test("what is known of the functions comes along, and nothing else", () => {
+  const has = { eco: false, powerLimit: true, evil: true, sleep: 1 } as unknown as Functions;
+  expect(fromShareCode(toShareCode([{ ...unit, has }]))[0].has).toEqual({ eco: false, powerLimit: true });
+  for (const none of [{}, null, [], "eco", { evil: true }]) {
+    expect(fromShareCode(toShareCode([{ ...unit, has: none as Functions }]))[0].has).toBeUndefined();
+  }
+});
 
 test("a shared unit arrives whole, the demo stays behind", () => {
   expect(fromShareCode(toShareCode([DEMO, unit]))).toEqual([unit]);

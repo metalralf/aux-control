@@ -1,23 +1,47 @@
-import { Air, CleaningServices, EnergySavingsLeaf, HealthAndSafety, Lightbulb, NightsStay } from "@mui/icons-material";
+import {
+  Air,
+  CleaningServices,
+  EnergySavingsLeaf,
+  HealthAndSafety,
+  Lightbulb,
+  LocalFireDepartment,
+  Lock,
+  NightsStay,
+  Person,
+  Spa,
+  Waves,
+  Window,
+} from "@mui/icons-material";
 import { alpha, Box, Switch, Tooltip, Typography } from "@mui/material";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../i18n";
-import { type Extra, obstacle } from "../lib/rules";
+import { EXTRAS, type Extra, type Functions, isShown, obstacle } from "../lib/rules";
 import type { AcState } from "../lib/state";
 
-const EXTRAS = [
-  ["sleep", <NightsStay key="i" fontSize="small" />],
-  ["light", <Lightbulb key="i" fontSize="small" />],
-  ["health", <HealthAndSafety key="i" fontSize="small" />],
-  ["eco", <EnergySavingsLeaf key="i" fontSize="small" />],
-  ["mildew", <Air key="i" fontSize="small" />],
-  ["clean", <CleaningServices key="i" fontSize="small" />],
-] as const;
+const ICONS: Record<Extra, ComponentChildren> = {
+  sleep: <NightsStay fontSize="small" />,
+  light: <Lightbulb fontSize="small" />,
+  health: <HealthAndSafety fontSize="small" />,
+  eco: <EnergySavingsLeaf fontSize="small" />,
+  mildew: <Air fontSize="small" />,
+  clean: <CleaningServices fontSize="small" />,
+  auxHeat: <LocalFireDepartment fontSize="small" />,
+  comfortWind: <Spa fontSize="small" />,
+  windless: <Waves fontSize="small" />,
+  freshAir: <Window fontSize="small" />,
+  presence: <Person fontSize="small" />,
+  childLock: <Lock fontSize="small" />,
+};
 
-type Props = { value: AcState; accent: string; onChange: (change: Partial<AcState>) => void };
+type Props = {
+  value: AcState;
+  has?: Functions | undefined;
+  accent: string;
+  onChange: (change: Partial<AcState>) => void;
+};
 
-type OneProps = Props & { extra: Extra; icon: ComponentChildren; told: boolean; tell: () => void };
+type OneProps = Omit<Props, "has"> & { extra: Extra; icon: ComponentChildren; told: boolean; tell: () => void };
 
 function ExtraSwitch({ extra, icon, value, accent, onChange, told, tell }: OneProps) {
   const on = value[extra];
@@ -94,14 +118,16 @@ export function Extras(props: Props) {
 
   return (
     <Box data-tour="extras" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 0.75 }}>
-      {EXTRAS.map(([extra, icon]) => (
+      {EXTRAS.filter((extra) => isShown(extra, props.value, props.has)).map((extra) => (
         <ExtraSwitch
           key={extra}
           extra={extra}
-          icon={icon}
+          icon={ICONS[extra]}
           told={told?.extra === extra}
           tell={() => setTold({ extra })}
-          {...props}
+          value={props.value}
+          accent={props.accent}
+          onChange={props.onChange}
         />
       ))}
     </Box>

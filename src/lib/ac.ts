@@ -6,6 +6,7 @@ import { HELLO, pack, REPLY, readFrame, readSetupReply, SETUP, setupMessage, unp
 import type { Lan } from "./lan";
 import { helloPacket, LEGACY_PORT, Legacy, legacySetup, readHello } from "./legacy";
 import { log } from "./log";
+import type { Functions } from "./rules";
 import { type AcState, isAnswer, parseRoom, parseSettings, SENSOR, SETTINGS, writeFrame } from "./state";
 
 const HELLO_PORT = 12414;
@@ -20,6 +21,8 @@ export type Unit = {
   /** Handed out once by some modules: kept as soon as it is known. */
   passcode?: string;
   access?: Access;
+  /** What the check of its functions has found out. */
+  has?: Functions;
 };
 export type Found = Pick<Unit, "mac" | "devtype"> & { kind: "aplus" | "legacy"; host: string; locked?: boolean };
 

@@ -47,6 +47,16 @@ class Protocol(unittest.TestCase):
         after = k.parse(k.write_frame(SETTINGS, {"mode": "heat", "targetTemperature": 21.5}))
         self.assertEqual(after, {**k.parse(SETTINGS), "mode": "heat", "targetTemperature": 21.5})
 
+    def test_the_power_limit_and_the_new_functions(self):
+        for change in ({"powerLimit": 55}, {"powerLimit": 100}, {"windless": True, "childLock": True, "auxHeat": True}):
+            after = k.write_frame(SETTINGS, change)
+            self.assertEqual(k.parse(after), {**k.parse(SETTINGS), **change})
+            off = {**dict.fromkeys(change, False), **({"powerLimit": 0} if "powerLimit" in change else {})}
+            self.assertEqual(k.parse(k.write_frame(after, off)), k.parse(SETTINGS))
+        self.assertEqual(k.read_change({"powerLimit": 30}), {"powerLimit": 30})
+        for bad in (29, 101, 50.5, True, "50"):
+            self.assertRaises(k.KlimaError, k.read_change, {"powerLimit": bad})
+
     def test_change_is_checked(self):
         self.assertEqual(k.read_change({"power": True, "swingVert": 6, "x": 1}), {"power": True})
         for bad in ({}, {"mode": "x"}, {"power": 1}, [], {"swingHor": True}):
@@ -72,6 +82,16 @@ class App(unittest.TestCase):
         self.assertEqual(k.from_share_code(share([UNIT]).replace("AUX1", "aux1"))[0]["mac"], UNIT["mac"])
         for bad in ("", "AUX1:", "AUX1:e30=", share([{"mac": "x"}])):
             self.assertRaises(k.KlimaError, k.from_share_code, bad)
+
+    def test_keeps_what_is_known_of_the_functions(self):
+        self.klima.api("import", {"code": share([{**UNIT, "has": {"eco": False, "evil": True, "sleep": 1}}])})
+        self.klima.api("functions", {"mac": UNIT["mac"], "has": {"auxHeat": True, "x": True}})
+        self.klima.api("import", {"code": share([{**UNIT, "has": {"windless": True}}])})
+        self.klima.api("import", {"code": share([UNIT])})
+        has = self.klima.api("units", {})[0]["has"]
+        self.assertEqual(has, {"eco": False, "auxHeat": True, "windless": True})
+        for bad in ({"mac": "x", "has": {"eco": True}}, {"mac": UNIT["mac"], "has": {}}, {"mac": UNIT["mac"]}):
+            self.assertRaises(k.KlimaError, self.klima.api, "functions", bad)
 
     def test_a_code_points_only_to_a_home_network(self):
         for host in ("10.0.0.7", "172.16.0.1", "172.31.255.1", "192.168.1.50", "169.254.3.4"):

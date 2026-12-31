@@ -1,10 +1,15 @@
 import { AcUnit, Add, Air, Autorenew, Remove, WaterDrop, Whatshot } from "@mui/icons-material";
-import { alpha, Box, IconButton, MenuItem, Select, ToggleButton, Typography } from "@mui/material";
+import { Alert, alpha, Box, Button, IconButton, MenuItem, Select, ToggleButton, Typography } from "@mui/material";
 import type { ComponentChildren } from "preact";
+import type { Alone } from "../hooks";
 import { num, t } from "../i18n";
+import type { Unit } from "../lib/ac";
+import { isShown } from "../lib/rules";
 import type { AcState } from "../lib/state";
 import { MODE_COLORS } from "../theme";
+import { CheckFunctions } from "./CheckFunctions";
 import { Extras } from "./Extras";
+import { PowerLimit } from "./PowerLimit";
 
 const MODES = [
   ["cool", <AcUnit key="i" />],
@@ -40,10 +45,23 @@ function Section({ label, tour, children }: { label: string; tour?: string; chil
   );
 }
 
-export function DeviceControls({ value, onChange }: { value: AcState; onChange: (c: Change) => void }) {
+type Props = { unit: Unit; value: AcState; onChange: (c: Change) => void; alone: Alone };
+
+export function DeviceControls({ unit, value, onChange, alone }: Props) {
   const accent = MODE_COLORS[value.mode];
   const degrees = value.targetTemperature;
   const step = (by: number) => onChange({ targetTemperature: Math.min(32, Math.max(16, degrees + by)) });
+
+  if (value.childLock) {
+    return (
+      <Alert
+        severity="info"
+        action={<Button onClick={() => onChange({ childLock: false })}>{t("locked.open")}</Button>}
+      >
+        {t("locked.text")}
+      </Alert>
+    );
+  }
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.25 }}>
@@ -127,7 +145,9 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         </Box>
       </Section>
 
-      <Extras value={value} accent={accent} onChange={onChange} />
+      {isShown("powerLimit", value, unit.has) && <PowerLimit value={value} accent={accent} onChange={onChange} />}
+      <Extras value={value} has={unit.has} accent={accent} onChange={onChange} />
+      <CheckFunctions unit={unit} value={value} alone={alone} />
     </Box>
   );
 }

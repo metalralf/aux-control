@@ -2,6 +2,7 @@
 import type { Unit } from "./ac";
 import { b64, unb64, utf8 } from "./bytes";
 import { AppError } from "./error";
+import { readFunctions } from "./rules";
 
 const MARK = "AUX1:";
 
@@ -31,6 +32,8 @@ function readUnit(u: Partial<Unit> | null): Unit | null {
   if (u.access && isHex(u.access.secret)) {
     unit.access = { secret: u.access.secret, counted: !!u.access.counted, reversed: !!u.access.reversed };
   }
+  const has = readFunctions(u.has);
+  if (has) unit.has = has;
   return unit;
 }
 

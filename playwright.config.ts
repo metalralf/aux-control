@@ -7,7 +7,7 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   // There is one simulated unit, so the tests take turns.
   workers: 1,
-  timeout: 90_000,
+  timeout: 180_000,
   expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

@@ -7,13 +7,12 @@ import { AppError, message } from "../src/lib/error";
 import type { Lan } from "../src/lib/lan";
 import { logText } from "../src/lib/log";
 import { DEFAULT_NAMES, firstFreeName, mergedName } from "../src/lib/names";
+import { readFunctions } from "../src/lib/rules";
 import { fromShareCode } from "../src/lib/share";
-import { type AcState, FANS, MODES } from "../src/lib/state";
+import { type AcState, FANS, FLAGS, type Flag, LIMIT_MAX, LIMIT_MIN, MODES } from "../src/lib/state";
 
 type Data = { secret: string; units: Unit[] };
 type Options = { lan: Lan; password: string; file: string; dist: string };
-
-const FLAGS = ["power", "quiet", "turbo", "sleep", "light", "health", "eco", "mildew", "clean"] as const;
 
 /** The page may only load its own files, and no other page may show it. MUI writes its styles into the page. */
 const SAFE = {
@@ -42,13 +41,17 @@ export function readChange(raw: unknown): Partial<AcState> | undefined {
   if (typeof raw !== "object") throw new AppError("badRequest");
   const r = raw as Record<string, unknown>;
   const out: Partial<AcState> = {};
-  for (const f of FLAGS) if (typeof r[f] === "boolean") out[f] = r[f];
+  for (const f of Object.keys(FLAGS) as Flag[]) if (typeof r[f] === "boolean") out[f] = r[f];
   if (typeof r.mode === "string" && Object.hasOwn(MODES, r.mode)) out.mode = r.mode as AcState["mode"];
   if (typeof r.fanSpeed === "string" && Object.hasOwn(FANS, r.fanSpeed)) {
     out.fanSpeed = r.fanSpeed as AcState["fanSpeed"];
   }
   if (typeof r.targetTemperature === "number" && Number.isFinite(r.targetTemperature)) {
     out.targetTemperature = r.targetTemperature;
+  }
+  const limit = r.powerLimit;
+  if (limit === 0 || (Number.isInteger(limit) && (limit as number) >= LIMIT_MIN && (limit as number) <= LIMIT_MAX)) {
+    out.powerLimit = limit as number;
   }
   if ([0, 1, 2, 3, 4, 5, 7].includes(r.swingVert as number)) out.swingVert = r.swingVert as number;
   if ([0, 1].includes(r.swingHor as number)) out.swingHor = r.swingHor as number;
@@ -72,8 +75,9 @@ export function createApp({ lan, password, file, dist }: Options) {
     find: (mac) => data.units.find((u) => u.mac === mac),
     async keep(unit) {
       const at = data.units.findIndex((u) => u.mac === unit.mac);
-      // The name may have changed while the unit was being reached.
-      if (at >= 0) data.units[at] = { ...unit, name: data.units[at]?.name ?? unit.name };
+      const old = data.units[at];
+      // The name and what is known of its functions may have changed while the unit was being reached.
+      if (old) data.units[at] = { ...unit, name: old.name, ...(old.has && { has: old.has }) };
       else data.units.push(unit);
       save();
     },
@@ -129,7 +133,7 @@ export function createApp({ lan, password, file, dist }: Options) {
   const actions: Record<string, (b: Record<string, unknown>) => unknown> = {
     log: logText,
     // Never the passcode: whoever has it can control the unit without this server.
-    units: () => data.units.map(({ mac, name, host, kind }) => ({ mac, name, host, kind })),
+    units: () => data.units.map(({ mac, name, host, kind, has }) => ({ mac, name, host, kind, ...(has && { has }) })),
     control: (b) => run(text(b.mac), readChange(b.change)),
     async discover() {
       found = await discover(lan);
@@ -144,6 +148,7 @@ export function createApp({ lan, password, file, dist }: Options) {
       for (const u of fromShareCode(text(b.code))) {
         const old = store.find(u.mac);
         if (old) old.name = mergedName(u.name, old.name);
+        if (old && u.has) old.has = { ...old.has, ...u.has };
         await store.keep(u);
       }
     },
@@ -152,6 +157,13 @@ export function createApp({ lan, password, file, dist }: Options) {
       const name = text(b.name).trim().slice(0, 40);
       if (!unit || !name) throw new AppError("badRequest");
       unit.name = name;
+      save();
+    },
+    functions(b) {
+      const unit = data.units.find((u) => u.mac === b.mac);
+      const has = readFunctions(b.has);
+      if (!unit || !has) throw new AppError("badRequest");
+      unit.has = { ...unit.has, ...has };
       save();
     },
     remove(b) {

@@ -1,37 +1,67 @@
 import { expect, test } from "bun:test";
-import { type Extra, obstacle } from "../lib/rules";
-import type { AcState, Mode } from "../lib/state";
+import { EXTRAS, type Extra, FUNCTIONS, type Func, isShown, obstacle } from "../lib/rules";
+import { type AcState, type Mode, parseSettings, writeFrame } from "../lib/state";
+import { SETTINGS_FRAME } from "./fake-lan";
 
-const EXTRAS: Extra[] = ["sleep", "light", "health", "eco", "mildew", "clean"];
-const none = Object.fromEntries(EXTRAS.map((e) => [e, false])) as Record<Extra, boolean>;
-const why = (extra: Extra, change: Partial<AcState>) =>
-  obstacle(extra, { power: true, mode: "cool", ...none, ...change });
+const nothing = Object.fromEntries(EXTRAS.map((e) => [e, false])) as Record<Extra, boolean>;
+const plain: AcState = { ...parseSettings(SETTINGS_FRAME), ...nothing, powerLimit: 0, power: true, mode: "cool" };
+const why = (func: Func, change: Partial<AcState> = {}) => obstacle(func, { ...plain, ...change });
+const MODES: Mode[] = ["cool", "heat", "dry", "fan_only", "auto"];
 
-test("eco is for cooling", () => {
-  expect(why("eco", { power: true, mode: "cool" })).toBeNull();
-  for (const mode of ["heat", "dry", "fan_only", "auto"] as Mode[]) {
-    expect(why("eco", { power: true, mode })).toBe("coolOnly");
-    expect(why("eco", { power: false, mode })).toBe("coolOnly");
+test("each function works only in its own modes", () => {
+  const modes = (func: Func) => MODES.filter((mode) => why(func, { mode }) === null);
+  expect(modes("eco")).toEqual(["cool"]);
+  expect(modes("windless")).toEqual(["cool"]);
+  expect(modes("auxHeat")).toEqual(["heat"]);
+  expect(modes("sleep")).toEqual(["cool", "heat", "dry"]);
+  expect(modes("comfortWind")).toEqual(["cool", "dry", "fan_only"]);
+  for (const f of ["light", "health", "mildew", "freshAir", "presence", "childLock", "powerLimit"] as Func[]) {
+    expect(modes(f)).toEqual(MODES);
   }
-  expect(why("eco", { power: false, mode: "cool" })).toBe("off");
+  expect([why("eco", { mode: "heat" }), why("windless", { mode: "dry" })]).toEqual(["coolOnly", "coolOnly"]);
+  expect([why("auxHeat"), why("sleep", { mode: "auto" })]).toEqual(["heatOnly", "notInMode"]);
 });
 
-test("sleep is not for the fan and the automatic mode", () => {
-  for (const mode of ["cool", "heat", "dry"] as Mode[]) expect(why("sleep", { power: true, mode })).toBeNull();
-  for (const mode of ["fan_only", "auto"] as Mode[]) expect(why("sleep", { power: true, mode })).toBe("notInMode");
-  expect(why("sleep", { power: false, mode: "heat" })).toBe("off");
+test("some want the unit on, self-clean wants it off, the rest does not care", () => {
+  const off = Object.fromEntries(FUNCTIONS.map((f) => [f, why(f, { power: false })]));
+  expect(off).toEqual({
+    ...{ sleep: "off", health: "off", eco: "off", comfortWind: "off", windless: "off", presence: "off" },
+    ...{ childLock: "off", powerLimit: "off", auxHeat: "heatOnly" },
+    ...{ light: null, mildew: null, clean: null, freshAir: null },
+  });
+  expect(why("clean")).toBe("on");
 });
 
-test("self-clean wants the unit off, health wants it on, the rest does not care", () => {
-  expect([why("clean", { power: true }), why("clean", { power: false })]).toEqual(["on", null]);
-  expect([why("health", { power: true }), why("health", { power: false })]).toEqual([null, "off"]);
-  for (const power of [true, false]) {
-    expect([why("light", { power }), why("mildew", { power })]).toEqual([null, null]);
+test("some do not go together", () => {
+  expect(why("eco", { powerLimit: 50 })).toBe("limited");
+  expect(why("powerLimit", { eco: true })).toBe("eco");
+  expect(why("freshAir", { power: false, clean: true })).toBe("clean");
+});
+
+test("whatever is on can be switched off, but a locked unit takes only the lock", () => {
+  for (const func of FUNCTIONS) {
+    const on = { mode: "auto", [func]: func === "powerLimit" ? 50 : true } as Partial<AcState>;
+    for (const power of [true, false]) expect(why(func, { ...on, power })).toBeNull();
+    expect(why(func, { ...on, childLock: true })).toBe(func === "childLock" ? null : "locked");
   }
 });
 
-test("whatever is on can be switched off", () => {
-  for (const extra of EXTRAS) {
-    for (const power of [true, false]) expect(why(extra, { power, mode: "auto", [extra]: true })).toBeNull();
-  }
+test("shows the basic functions until they are found missing, the others once they are found", () => {
+  const shown = (has?: Partial<Record<Func, boolean>>, change = {}) =>
+    FUNCTIONS.filter((f) => isShown(f, { ...plain, ...change }, has));
+  const basic: Func[] = ["sleep", "light", "health", "eco", "mildew", "clean"];
+  expect(shown()).toEqual(basic);
+  expect(shown({ health: false, powerLimit: true, windless: false })).toEqual([
+    ...basic.filter((f) => f !== "health"),
+    "powerLimit",
+  ]);
+  // The remote may have switched on something that the check has missed.
+  expect(shown({ windless: false }, { windless: true, powerLimit: 40 })).toEqual([...basic, "windless", "powerLimit"]);
+});
+
+test("the power limit stays within what a unit takes", () => {
+  const set = (powerLimit: number) => parseSettings(writeFrame(SETTINGS_FRAME, { powerLimit })).powerLimit;
+  expect([0, 10, 30, 74.6, 100, 120].map(set)).toEqual([0, 30, 30, 75, 100, 100]);
+  // In the shortest answer the checksum stands there.
+  expect(parseSettings(writeFrame(SETTINGS_FRAME, { powerLimit: 50 }).slice(0, 0x17)).powerLimit).toBe(0);
 });

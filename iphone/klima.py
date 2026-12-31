@@ -229,7 +229,15 @@ FLAGS = {  # name: byte, bit
     "eco": (0x12, 3),
     "mildew": (0x14, 3),
     "clean": (0x12, 2),
+    "auxHeat": (0x12, 4),
+    "comfortWind": (0x14, 7),
+    "windless": (0x12, 0),
+    "freshAir": (0x0F, 4),
+    "presence": (0x0F, 0),
+    "childLock": (0x14, 5),
 }
+# What a unit may have or lack, as in src/lib/rules.ts.
+FUNCTIONS = [k for k in FLAGS if k not in ("power", "quiet", "turbo")] + ["powerLimit"]
 
 
 def parse(d: bytes, sensor: bytes | None = None) -> Json:
@@ -245,6 +253,8 @@ def parse(d: bytes, sensor: bytes | None = None) -> Json:
         fanSpeed=name(FANS, d[0x0D] >> 5),
         targetTemperature=8 + (d[0x0A] >> 3) + (0.5 if d[0x0C] >> 7 else 0),
         currentTemperature=room,
+        # The shortest answer ends before this byte, and its checksum is no limit.
+        powerLimit=d[0x15] & 0x7F if len(d) > 0x17 and d[0x15] >> 7 else 0,
         swingVert=0 if d[0x0A] & 7 == 6 else d[0x0A] & 7,
         swingHor=1 if d[0x0B] >> 5 else 0,
     )
@@ -279,6 +289,8 @@ def write_frame(reported: bytes, change: Json) -> bytes:
         p[0x0D] = FANS[change["fanSpeed"]] << 5
     if "mode" in change:
         put(0x0F, 0xE0, MODES[change["mode"]] << 5)
+    if "powerLimit" in change:
+        p[0x15] = 0x80 | min(100, max(30, change["powerLimit"])) if change["powerLimit"] else 0
     for k, (at, n) in FLAGS.items():
         if k in change:
             put(at, 1 << n, 1 << n if change[k] else 0)
@@ -301,9 +313,17 @@ def read_change(raw: object) -> Json | None:
     for key, allowed in (("swingVert", (0, 1, 2, 3, 4, 5, 7)), ("swingHor", (0, 1))):
         if type(raw.get(key)) is int and raw[key] in allowed:
             out[key] = raw[key]
+    limit = raw.get("powerLimit")
+    if type(limit) is int and (limit == 0 or 30 <= limit <= 100):
+        out["powerLimit"] = limit
     if not out:
         raise KlimaError("badRequest")
     return out
+
+
+def read_functions(raw: object) -> dict[str, bool]:
+    """What a check has found out about a unit; only the known functions."""
+    return {k: raw[k] for k in FUNCTIONS if isinstance(raw.get(k), bool)} if isinstance(raw, dict) else {}
 
 
 # --- the newer module, TCP 12416 ----------------------------------------------
@@ -589,6 +609,8 @@ def read_unit(u: object) -> Json | None:
     a = u.get("access")
     if isinstance(a, dict) and is_hex(a.get("secret")):
         unit["access"] = {"secret": a["secret"], "counted": a.get("counted") is True, "reversed": a.get("reversed") is True}
+    if has := read_functions(u.get("has")):
+        unit["has"] = has
     return unit
 
 
@@ -630,9 +652,10 @@ class Klima:
         with self.guard:
             old = self.find(unit["mac"])
             if old:
-                name = old["name"]
+                # These may have changed while the unit was being reached.
+                own = {k: old[k] for k in ("name", "has") if k in old}
                 old.clear()
-                old.update(unit, name=name)
+                old.update(unit, **own)
             else:
                 self.data["units"].append(dict(unit))
             self.save()
@@ -729,7 +752,7 @@ class Klima:
                 raise KlimaError("clipboard")
             return None
         if name == "units":
-            return [{k: u[k] for k in ("mac", "name", "host", "kind")} for u in self.data["units"]]
+            return [{k: u[k] for k in ("mac", "name", "host", "kind", "has") if k in u} for u in self.data["units"]]
         if name == "control":
             return self.control(b.get("mac"), read_change(b.get("change")))
         if name == "discover":
@@ -751,6 +774,8 @@ class Klima:
                 # The shared name comes along, unless nobody has given it one.
                 if old and not re.fullmatch(rf"({'|'.join(DEFAULT_NAMES)})( \d+)?", u["name"]):
                     old["name"] = u["name"]
+                if old and "has" in u:
+                    old["has"] = {**old.get("has", {}), **u["has"]}
                 self.keep(u)
             return None
         if name == "rename":
@@ -758,6 +783,13 @@ class Klima:
             if not unit or not new:
                 raise KlimaError("badRequest")
             unit["name"] = new
+            self.save()
+            return None
+        if name == "functions":
+            unit, has = self.find(b.get("mac")), read_functions(b.get("has"))
+            if not unit or not has:
+                raise KlimaError("badRequest")
+            unit["has"] = {**unit.get("has", {}), **has}
             self.save()
             return None
         if name == "remove":

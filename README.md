@@ -10,6 +10,7 @@ The Wi-Fi module of these units normally wants AC Freedom or AUX Home and a clou
 
 - **Pairs** a unit with your home Wi-Fi (Android)
 - **Controls** temperature, mode, fan, louvers and extras, and shows the real state of the unit
+- **Finds out what the unit can do:** the check tries each function, puts everything back and shows only what works, such as the power limit, aux heat, draft-free cooling or the child lock
 - **Several units**, each with its own name
 - **Share code** that hands the units over to another phone
 - **Demo unit**, to try it without an air conditioner

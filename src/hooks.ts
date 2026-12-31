@@ -10,6 +10,9 @@ import { findUnit, freeName, keepUnit } from "./store";
 
 const POLL = 15000;
 
+/** Hands a run of commands the unit for itself. */
+export type Alone = <T>(work: (control: (change?: Partial<AcState>) => Promise<AcState>) => Promise<T>) => Promise<T>;
+
 /** Polls one unit while the app is in sight; changes made while a request runs are merged. */
 export function useUnit(mac: string) {
   const [state, setState] = useState<AcState | null>(null);
@@ -60,7 +63,19 @@ export function useUnit(mac: string) {
     waiting.current = { ...waiting.current, ...change };
     void run();
   };
-  return { state, error, busy, send, retry: run };
+  /** Runs something that sends many commands, while the usual requests of this card wait. */
+  const alone: Alone = async (work) => {
+    while (running.current) await new Promise((r) => setTimeout(r, 100));
+    running.current = true;
+    setBusy(true);
+    try {
+      return await work((change) => attempt(mac, change));
+    } finally {
+      running.current = false;
+      void run();
+    }
+  };
+  return { state, error, busy, send, retry: run, alone };
 }
 
 async function attempt(mac: string, change?: Partial<AcState>): Promise<AcState> {

@@ -6,20 +6,37 @@ export type Mode = keyof typeof MODES;
 export const FANS = { auto: 5, low: 3, medium: 2, high: 1 } as const;
 export type Fan = keyof typeof FANS;
 
-export type AcState = {
-  power: boolean;
+/** The settings that are on or off: the byte and the bit of each. */
+export const FLAGS = {
+  power: [0x12, 5],
+  quiet: [0x0e, 7],
+  turbo: [0x0e, 6],
+  sleep: [0x0f, 2],
+  light: [0x14, 4],
+  health: [0x12, 1],
+  eco: [0x12, 3],
+  mildew: [0x14, 3],
+  clean: [0x12, 2],
+  auxHeat: [0x12, 4],
+  comfortWind: [0x14, 7],
+  windless: [0x12, 0],
+  freshAir: [0x0f, 4],
+  presence: [0x0f, 0],
+  childLock: [0x14, 5],
+} as const;
+export type Flag = keyof typeof FLAGS;
+const EACH_FLAG = Object.entries(FLAGS) as [Flag, readonly [number, number]][];
+
+export const LIMIT_MIN = 30;
+export const LIMIT_MAX = 100;
+
+export type AcState = Record<Flag, boolean> & {
   mode: Mode;
   targetTemperature: number;
   currentTemperature: number | null;
   fanSpeed: Fan;
-  quiet: boolean;
-  turbo: boolean;
-  sleep: boolean;
-  light: boolean;
-  health: boolean;
-  eco: boolean;
-  mildew: boolean;
-  clean: boolean;
+  /** The most the compressor may give, in percent; 0 is no limit. */
+  powerLimit: number;
   /** 0 swings, 1 is the top, 5 the bottom, 7 is automatic. */
   swingVert: number;
   /** 0 swings, 1 stands still. */
@@ -35,20 +52,16 @@ export const isAnswer = (d: Uint8Array, selector: number) =>
   d[0] === 0xbb && d[2] === 7 && d[9] === selector && d.length >= (selector === SENSOR ? 34 : 21);
 
 export function parseSettings(d: Uint8Array): AcState {
+  const flags = Object.fromEntries(EACH_FLAG.map(([key, [i, n]]) => [key, bit(at(d, i), n)]));
+  const limit = at(d, 0x15);
   return {
-    power: bit(at(d, 0x12), 5),
+    ...(flags as Record<Flag, boolean>),
     mode: nameOf(MODES, at(d, 0x0f) >> 5, "auto"),
     targetTemperature: 8 + (at(d, 0x0a) >> 3) + (bit(at(d, 0x0c), 7) ? 0.5 : 0),
     currentTemperature: null,
     fanSpeed: nameOf(FANS, at(d, 0x0d) >> 5, "auto"),
-    quiet: bit(at(d, 0x0e), 7),
-    turbo: bit(at(d, 0x0e), 6),
-    sleep: bit(at(d, 0x0f), 2),
-    light: bit(at(d, 0x14), 4),
-    health: bit(at(d, 0x12), 1),
-    eco: bit(at(d, 0x12), 3),
-    mildew: bit(at(d, 0x14), 3),
-    clean: bit(at(d, 0x12), 2),
+    // The shortest answer ends before this byte, and its checksum is no limit.
+    powerLimit: d.length > 0x17 && bit(limit, 7) ? limit & 0x7f : 0,
     swingVert: (at(d, 0x0a) & 7) === 6 ? 0 : at(d, 0x0a) & 7,
     swingHor: at(d, 0x0b) >> 5 ? 1 : 0,
   };
@@ -87,15 +100,10 @@ export function writeFrame(reported: Uint8Array, change: Partial<AcState>): Uint
   if (change.swingHor !== undefined) set(0x0b, 0xe0, change.swingHor << 5);
   if (change.fanSpeed !== undefined) p[0x0d] = FANS[change.fanSpeed] << 5;
   if (change.mode !== undefined) set(0x0f, 0xe0, MODES[change.mode] << 5);
-  flag(0x0e, 7, change.quiet);
-  flag(0x0e, 6, change.turbo);
-  flag(0x0f, 2, change.sleep);
-  flag(0x12, 5, change.power);
-  flag(0x12, 3, change.eco);
-  flag(0x12, 2, change.clean);
-  flag(0x12, 1, change.health);
-  flag(0x14, 4, change.light);
-  flag(0x14, 3, change.mildew);
+  if (change.powerLimit !== undefined) {
+    p[0x15] = change.powerLimit ? 0x80 | Math.min(LIMIT_MAX, Math.max(LIMIT_MIN, Math.round(change.powerLimit))) : 0;
+  }
+  for (const [key, [i, n]] of EACH_FLAG) flag(i, n, change[key]);
   return unitFrame(p);
 }
 
