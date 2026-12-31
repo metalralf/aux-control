@@ -110,8 +110,18 @@ picture start
 tap "^Add an air conditioner"
 wait_for "Search the network"
 picture devices
-tap "Search the network"
-tap "^Add 10\.0\.2\.2" 60
+# The network of the emulator sometimes swallows every datagram of a search; the simulated unit
+# prints the ones that arrive. Then the search is started again, as its user would do.
+for turn in 1 2 3; do
+  tap "Search the network"
+  for _ in $(seq 1 10); do
+    if [ -n "$(spot '^Add 10\.0\.2\.2|^Found no unit')" ]; then break; fi
+    sleep 1
+  done
+  if [ -n "$(spot '^Add 10\.0\.2\.2')" ]; then break; fi
+  echo "search $turn found nothing"
+done
+tap "^Add 10\.0\.2\.2"
 wait_for "Room: 25°" 60
 picture unit
 tap "^Heat"

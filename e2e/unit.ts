@@ -12,6 +12,7 @@ const unit = new FakeUnit({ lacks: ["health", "windless", "freshAir", "presence"
 
 const radio = dgram.createSocket({ type: "udp4", reuseAddr: true });
 radio.on("message", (data, from) => {
+  console.log(`datagram from ${from.address}:${from.port}, ${data.length} bytes`);
   for (const answer of unit.datagram(12414, new Uint8Array(data))) radio.send(answer, from.port, from.address);
 });
 radio.bind(12414, "0.0.0.0");
