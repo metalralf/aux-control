@@ -1,22 +1,10 @@
-import {
-  AcUnit,
-  Add,
-  Air,
-  Autorenew,
-  CleaningServices,
-  EnergySavingsLeaf,
-  HealthAndSafety,
-  Lightbulb,
-  NightsStay,
-  Remove,
-  WaterDrop,
-  Whatshot,
-} from "@mui/icons-material";
-import { alpha, Box, IconButton, MenuItem, Select, Switch, ToggleButton, Typography } from "@mui/material";
+import { AcUnit, Add, Air, Autorenew, Remove, WaterDrop, Whatshot } from "@mui/icons-material";
+import { alpha, Box, IconButton, MenuItem, Select, ToggleButton, Typography } from "@mui/material";
 import type { ComponentChildren } from "preact";
 import { num, t } from "../i18n";
 import type { AcState } from "../lib/state";
 import { MODE_COLORS } from "../theme";
+import { Extras } from "./Extras";
 
 const MODES = [
   ["cool", <AcUnit key="i" />],
@@ -38,14 +26,6 @@ const FANS = {
 type Fan = keyof typeof FANS;
 const VERTICAL = [0, 1, 2, 3, 4, 5, 7] as const;
 const HORIZONTAL = [0, 1] as const;
-const TOGGLES = [
-  ["sleep", <NightsStay key="i" fontSize="small" />],
-  ["light", <Lightbulb key="i" fontSize="small" />],
-  ["health", <HealthAndSafety key="i" fontSize="small" />],
-  ["eco", <EnergySavingsLeaf key="i" fontSize="small" />],
-  ["mildew", <Air key="i" fontSize="small" />],
-  ["clean", <CleaningServices key="i" fontSize="small" />],
-] as const;
 
 const picked = (e: unknown) => (e as { target: { value: unknown } }).target.value;
 
@@ -147,30 +127,7 @@ export function DeviceControls({ value, onChange }: { value: AcState; onChange: 
         </Box>
       </Section>
 
-      <Box data-tour="extras" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 0.75 }}>
-        {TOGGLES.map(([key, icon]) => (
-          <Box
-            key={key}
-            component="label"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              pl: 1,
-              minHeight: 46,
-              borderRadius: 3,
-              color: value[key] ? accent : "text.secondary",
-              border: (th) => `1px solid ${value[key] ? alpha(accent, 0.35) : th.palette.divider}`,
-            }}
-          >
-            {icon}
-            <Typography variant="body2" noWrap sx={{ flex: 1, fontWeight: 600, color: "text.primary" }}>
-              {t(`extra.${key}`)}
-            </Typography>
-            <Switch size="small" checked={value[key]} onChange={() => onChange({ [key]: !value[key] })} />
-          </Box>
-        ))}
-      </Box>
+      <Extras value={value} accent={accent} onChange={onChange} />
     </Box>
   );
 }

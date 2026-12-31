@@ -98,6 +98,14 @@ for (const p of programs) {
       await button("Warmer").click();
       await expect(card).toContainText("Heat 24.5°");
       await expect.poll(async () => (await unit()).state).toMatchObject({ mode: "heat", targetTemperature: 24.5 });
+      // The unit would drop eco while heating, so the app says why instead of sending it.
+      const eco = page.getByRole("switch", { name: "Eco" });
+      await expect(eco).toBeDisabled();
+      await eco.click({ force: true });
+      await expect(page.getByRole("tooltip")).toHaveText("Works only in Cool mode.");
+      await expect(eco).not.toBeChecked();
+      expect((await unit()).state.eco).toBe(false);
+
       await button("AC: turn off").click();
       await expect.poll(async () => (await unit()).state.power).toBe(false);
 
@@ -112,6 +120,11 @@ for (const p of programs) {
       await button("Cool").click();
       await button("Colder").click();
       await expect.poll(async () => (await unit()).state).toMatchObject({ mode: "cool", targetTemperature: 24 });
+      await eco.click();
+      await expect.poll(async () => (await unit()).state.eco).toBe(true);
+      await expect(eco).toBeChecked();
+      await eco.click();
+      await expect.poll(async () => (await unit()).state.eco).toBe(false);
 
       await button("Devices").click();
       await button("HU").click();
